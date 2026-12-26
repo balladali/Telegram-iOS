@@ -2,7 +2,7 @@ name: M1 retry for 24 hours
 on:
   push:
     branches: [ci/m1-upstream]
-    paths: [.github/workflows/m1-retry.yml]
+    paths: [.github/workflows/m1-upstream.yml]
 
 permissions:
   actions: write
@@ -28,7 +28,8 @@ jobs:
           import json, os, time, urllib.request, urllib.error
 
           root = "https://api.github.com/repos/balladali/Telegram-iOS/"
-          target = "actions/runs/51966094196"
+          sha = os.environ["GITHUB_SHA"]
+          target = None
           def api(path, method="GET"):
               req = urllib.request.Request(root + path, method=method, headers={
                   "Authorization": "Bearer " + os.environ["GH_TOKEN"],
@@ -51,8 +52,20 @@ jobs:
           print("UTC deadline", dt.datetime.fromtimestamp(deadline, dt.timezone.utc), flush=True)
           while time.time() < end:
               try:
+                  # Both workflows are triggered by the same push. Never retry
+                  # a previous revision or a manually dispatched build.
+                  if target is None:
+                      runs = api(f"actions/workflows/m1-upstream.yml/runs?event=push&head_sha={sha}")["workflow_runs"]
+                      matching = [r for r in runs if r["head_branch"] == "ci/m1-upstream"]
+                      if not matching and time.time() < start + 300:
+                          time.sleep(10)
+                          continue
+                      if len(matching) != 1:
+                          raise RuntimeError("Expected one M1 build on this push")
+                      target = "actions/runs/" + str(matching[0]["id"])
+                      print("Watching", target, flush=True)
                   run = api(target)
-                  if (run["head_sha"] != "ae6370c37c51e45925c91206bee5a90211c7dbb7"
+                  if (run["head_sha"] != sha
                           or run["path"] != ".github/workflows/m1-upstream.yml"
                           or run["head_branch"] != "ci/m1-upstream"):
                       raise RuntimeError("Unexpected M1 revision")

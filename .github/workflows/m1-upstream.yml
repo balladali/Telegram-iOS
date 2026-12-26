@@ -50,24 +50,39 @@ jobs:
           du -sh .
           df -h .
 
-      - name: Build release_arm64 with upstream test signing
+      - name: Build unsigned release_arm64
         run: |
-          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
-          echo 'build --jobs=2' >> "$HOME/.bazelrc"
+          # Make.py uses the managed source to generate configuration without
+          # loading profiles. Bazel disables both profile embedding and signing.
+          cat >> "$HOME/.bazelrc" <<'EOF'
+          build --jobs=2
+          build --//Telegram:disableProvisioningProfiles
+          build --features=disable_legacy_signing
+          EOF
           (while sleep 120; do df -h .; vm_stat | head -n 6; done) &
           monitor=$!
           trap 'kill "$monitor" 2>/dev/null || true' EXIT
           /usr/bin/time -l python3 -u build-system/Make/Make.py build \
             --configurationPath=build-system/appstore-configuration.json \
-            --codesigningInformationPath=build-system/fake-codesigning \
+            --xcodeManagedCodesigning \
             --configuration=release_arm64 --buildNumber=100001
 
-      - name: Verify IPA without publishing it
+      - name: Verify unsigned device IPA without publishing it
         run: |
           ipa=bazel-bin/Telegram/Telegram.ipa
           unzip -tq "$ipa"
           unzip -p "$ipa" Payload/Telegram.app/Telegram > "$RUNNER_TEMP/executable"
           lipo -verify_arch arm64 "$RUNNER_TEMP/executable"
+          unzip -Z1 "$ipa" > "$RUNNER_TEMP/entries"
+          if grep -E '(^|/)(embedded\.mobileprovision$|_CodeSignature/)' "$RUNNER_TEMP/entries"; then
+            echo "::error::Unexpected profile or signature in IPA"
+            exit 1
+          fi
+          if codesign -dvv "$RUNNER_TEMP/executable" 2>"$RUNNER_TEMP/signature"; then
+            cat "$RUNNER_TEMP/signature"
+            exit 1
+          fi
+          grep -F 'not signed at all' "$RUNNER_TEMP/signature"
           unzip -p "$ipa" Payload/Telegram.app/Info.plist | plutil -extract CFBundleVersion raw - | grep -x 100001
           unzip -Z1 "$ipa" | grep -E '^Payload/[^/]+\.app/(PlugIns/[^/]+\.appex/)?Info.plist$' | sort
           shasum -a 256 "$ipa" | tee -a "$GITHUB_STEP_SUMMARY"

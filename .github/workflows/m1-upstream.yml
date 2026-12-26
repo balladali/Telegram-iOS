@@ -50,6 +50,34 @@ jobs:
           du -sh .
           df -h .
 
+      - name: Allow profile-free unsigned iOS packages
+        run: |
+          # The pinned rules_apple fork already skips signing when the
+          # disable_legacy_signing feature is enabled, but its iOS bundle
+          # rules still require an embedded profile for every device target.
+          # Align profile embedding with that explicit feature only in CI.
+          rules=build-system/bazel-rules/rules_apple
+          test "$(git -C "$rules" rev-parse HEAD)" = 485016eb5b0948cc17307064e7977a6d68e94046
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("build-system/bazel-rules/rules_apple/apple/internal/ios_rules.bzl")
+          source = path.read_text()
+          prefix = "    if platform_prerequisites.platform.is_device:\n"
+          suffix = "        processor_partials.append(\n            partials.provisioning_profile_partial("
+          old = prefix + suffix
+          new = (
+              "    if (platform_prerequisites.platform.is_device and\n"
+              "        (provisioning_profile or \"disable_legacy_signing\" not in features)):\n"
+              + suffix
+          )
+          # Fail closed if upstream changed. Preserve normal signed builds.
+          if source.count(old) != 6:
+              raise RuntimeError("Unexpected pinned iOS profile partials")
+          path.write_text(source.replace(old, new))
+          PY
+          git -C "$rules" diff --check
+          git -C "$rules" diff -- apple/internal/ios_rules.bzl
+
       - name: Build unsigned release_arm64
         run: |
           # Make.py uses the managed source to generate configuration without

@@ -1,0 +1,125 @@
+name: M1 retry for 24 hours
+on:
+  push:
+    branches: [ci/m1-upstream]
+    paths: [.github/workflows/m1-retry.yml]
+
+permissions:
+  actions: write
+  checks: read
+
+concurrency: m1-retry-window
+
+jobs:
+  first:
+    if: github.repository == 'balladali/Telegram-iOS' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 320
+    outputs: &result
+      pending: ${{ steps.watch.outputs.pending }}
+    steps: &watch
+      - id: watch
+        name: Retry only after hosted runner acquisition failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import datetime as dt
+          import json, os, time, urllib.request, urllib.error
+
+          root = "https://api.github.com/repos/balladali/Telegram-iOS/"
+          target = "actions/runs/51966094196"
+          def api(path, method="GET"):
+              req = urllib.request.Request(root + path, method=method, headers={
+                  "Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                  "Accept": "application/vnd.github+json",
+              })
+              with urllib.request.urlopen(req, timeout=30) as response:
+                  if method == "POST":
+                      if response.status != 201:
+                          raise RuntimeError(response.status)
+                      return
+                  return json.load(response)
+
+          def epoch(value):
+              return dt.datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+
+          start = epoch(api("actions/runs/" + os.environ["GITHUB_RUN_ID"])["created_at"])
+          deadline = start + 86400
+          # Each job is shorter than the hosted six-hour limit.
+          end = min(deadline, time.time() + 18000)
+          print("UTC deadline", dt.datetime.fromtimestamp(deadline, dt.timezone.utc), flush=True)
+          while time.time() < end:
+              try:
+                  run = api(target)
+                  if (run["head_sha"] != "ae6370c37c51e45925c91206bee5a90211c7dbb7"
+                          or run["path"] != ".github/workflows/m1-upstream.yml"
+                          or run["head_branch"] != "ci/m1-upstream"):
+                      raise RuntimeError("Unexpected M1 revision")
+                  attempt = run["run_attempt"]
+                  jobs = api(f"{target}/attempts/{attempt}/jobs")["jobs"]
+                  print(attempt, run["status"], run["conclusion"], flush=True)
+                  if len(jobs) > 1:
+                      raise RuntimeError("Unexpected job count")
+                  if jobs:
+                      job = jobs[0]
+                      if job["name"] != "build" or job["labels"] != ["xcode-27"]:
+                          raise RuntimeError("Unexpected build target")
+                      if job.get("runner_id") or job.get("runner_name") or job.get("steps") or job["status"] == "in_progress":
+                          print("Runner acquired. Leaving M1 running.")
+                          break
+                      if run["status"] == "completed":
+                          if run["conclusion"] != "failure" or job["conclusion"] != "cancelled":
+                              break
+                          check = int(job["check_run_url"].split("/")[-1])
+                          notes = api(f"check-runs/{check}/annotations")
+                          if not any("The job was not acquired by Runner of type hosted" in a["message"] for a in notes):
+                              print("No confirmed capacity failure. Stopping.")
+                              break
+                          due = max(start, epoch(run["run_started_at"]) + 1800)
+                          if due <= time.time() < deadline:
+                              latest = api(target)
+                              if latest["run_attempt"] == attempt and latest["status"] == "completed" and time.time() < deadline:
+                                  api(target + "/rerun", "POST")
+                                  print("Requested M1 attempt", attempt + 1, flush=True)
+                  elif run["status"] == "completed":
+                      raise RuntimeError("Missing build job")
+              except urllib.error.HTTPError as error:
+                  if error.code not in (429, 500, 502, 503, 504):
+                      raise
+                  print("Transient API error", error.code, flush=True)
+              except (urllib.error.URLError, TimeoutError) as error:
+                  print("Temporary network failure", error, flush=True)
+              time.sleep(max(0, min(60, end - time.time())))
+          else:
+              if time.time() < deadline:
+                  with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+                      print("pending=true", file=out)
+  part2:
+    needs: first
+    if: needs.first.outputs.pending == 'true' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 320
+    outputs: *result
+    steps: *watch
+  part3:
+    needs: part2
+    if: needs.part2.outputs.pending == 'true' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 320
+    outputs: *result
+    steps: *watch
+  part4:
+    needs: part3
+    if: needs.part3.outputs.pending == 'true' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 320
+    outputs: *result
+    steps: *watch
+  part5:
+    needs: part4
+    if: needs.part4.outputs.pending == 'true' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 320
+    outputs: *result
+    steps: *watch

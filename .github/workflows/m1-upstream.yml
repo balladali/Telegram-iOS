@@ -1,0 +1,79 @@
+name: M1 upstream iOS
+
+on:
+  push:
+    branches: [ci/m1-upstream]
+    paths: [.github/workflows/m1-upstream.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: m1-upstream
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'balladali/Telegram-iOS'
+    runs-on: xcode-27
+    timeout-minutes: 350
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Check host and select pinned Xcode
+        run: |
+          sw_vers
+          uname -m
+          sysctl hw.memsize hw.ncpu
+          df -h .
+          python3 --version
+          git rev-parse HEAD
+          test "$(uname -m)" = arm64
+          xcode=$(python3 -c 'import json; print(json.load(open("versions.json"))["xcode"])')
+          sudo xcode-select -s "/Applications/Xcode_$xcode.app/Contents/Developer"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          python3 build-system/Make/Make.py build --help
+
+      - name: Fetch pinned submodules
+        run: |
+          git config --local submodule.submodules/TgVoipWebrtc/tgcalls.url https://github.com/TelegramMessenger/tgcalls.git
+          git submodule update --init --recursive --depth 1 --jobs 3
+          git submodule status --recursive | tee "$RUNNER_TEMP/submodules"
+          if grep -Eq '^[-+U]' "$RUNNER_TEMP/submodules"; then exit 1; fi
+          du -sh .
+          df -h .
+
+      - name: Build release_arm64 with upstream test signing
+        run: |
+          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+          echo 'build --jobs=2' >> "$HOME/.bazelrc"
+          (while sleep 120; do df -h .; vm_stat | head -n 6; done) &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          /usr/bin/time -l python3 -u build-system/Make/Make.py build \
+            --configurationPath=build-system/appstore-configuration.json \
+            --codesigningInformationPath=build-system/fake-codesigning \
+            --configuration=release_arm64 --buildNumber=100001
+
+      - name: Verify IPA without publishing it
+        run: |
+          ipa=bazel-bin/Telegram/Telegram.ipa
+          unzip -tq "$ipa"
+          unzip -p "$ipa" Payload/Telegram.app/Telegram > "$RUNNER_TEMP/executable"
+          lipo -verify_arch arm64 "$RUNNER_TEMP/executable"
+          unzip -p "$ipa" Payload/Telegram.app/Info.plist | plutil -extract CFBundleVersion raw - | grep -x 100001
+          unzip -Z1 "$ipa" | grep -E '^Payload/[^/]+\.app/(PlugIns/[^/]+\.appex/)?Info.plist$' | sort
+          shasum -a 256 "$ipa" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Final resource usage
+        if: always()
+        run: |
+          df -h .
+          vm_stat

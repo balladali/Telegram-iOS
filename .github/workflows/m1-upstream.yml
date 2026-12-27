@@ -2,7 +2,7 @@ name: M1 upstream iOS
 
 on:
   push:
-    branches: [ci/m1-upstream]
+    branches: [ci/m1-upstream, ci/m2-client]
     paths: [.github/workflows/m1-upstream.yml]
   workflow_dispatch:
 
@@ -10,12 +10,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: m1-upstream
+  group: upstream-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   build:
-    if: github.repository == 'balladali/Telegram-iOS'
+    if: github.repository == 'balladali/Telegram-iOS' && (github.ref == 'refs/heads/ci/m1-upstream' || github.ref == 'refs/heads/ci/m2-client')
     runs-on: xcode-27
     timeout-minutes: 350
     defaults:
@@ -40,6 +40,20 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
           python3 build-system/Make/Make.py build --help
+
+      - name: Prepare Leangram identity and check recipient
+        if: github.ref == 'refs/heads/ci/m2-client'
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          RECIPIENT: ${{ vars.LEANGRAM_RECIPIENT_PEM }}
+        run: |
+          umask 077
+          printf '%s\n' "$RECIPIENT" > "$RUNNER_TEMP/recipient.pem"
+          ssl="$(brew --prefix openssl@3)/bin/openssl"
+          "$ssl" x509 -in "$RUNNER_TEMP/recipient.pem" -checkend 21600 -noout
+          echo test | "$ssl" cms -encrypt -binary -aes-256-gcm -outform DER -out /dev/null "$RUNNER_TEMP/recipient.pem"
+          python3 build-system/Make/Leangram.py prepare
 
       - name: Fetch pinned submodules
         run: |
@@ -90,8 +104,13 @@ jobs:
           (while sleep 120; do df -h .; vm_stat | head -n 6; done) &
           monitor=$!
           trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          config=build-system/appstore-configuration.json
+          if [[ "$GITHUB_REF" == refs/heads/ci/m2-client ]]; then
+            config="$RUNNER_TEMP/leangram.json"
+            test -s "$config"
+          fi
           /usr/bin/time -l python3 -u build-system/Make/Make.py build \
-            --configurationPath=build-system/appstore-configuration.json \
+            --configurationPath="$config" \
             --xcodeManagedCodesigning \
             --configuration=release_arm64 --buildNumber=100001
 
@@ -114,6 +133,24 @@ jobs:
           unzip -p "$ipa" Payload/Telegram.app/Info.plist | plutil -extract CFBundleVersion raw - | grep -x 100001
           unzip -Z1 "$ipa" | grep -E '^Payload/[^/]+\.app/(PlugIns/[^/]+\.appex/)?Info.plist$' | sort
           shasum -a 256 "$ipa" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify Leangram and encrypt for the owner
+        if: github.ref == 'refs/heads/ci/m2-client'
+        run: |
+          ipa=bazel-bin/Telegram/Telegram.ipa
+          python3 build-system/Make/Leangram.py verify "$ipa"
+          "$(brew --prefix openssl@3)/bin/openssl" cms -encrypt -binary -aes-256-gcm \
+            -in "$ipa" -outform DER -out "$RUNNER_TEMP/Leangram.ipa.cms" "$RUNNER_TEMP/recipient.pem"
+
+      - name: Save encrypted Leangram IPA for one day
+        if: github.ref == 'refs/heads/ci/m2-client'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: leangram-encrypted
+          path: ${{ runner.temp }}/Leangram.ipa.cms
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
 
       - name: Final resource usage
         if: always()

@@ -1,14 +1,14 @@
 name: M1 retry for 24 hours
 on:
   push:
-    branches: [ci/m1-upstream]
+    branches: [ci/m1-upstream, ci/m2-client]
     paths: [.github/workflows/m1-upstream.yml, .github/workflows/m1-retry.yml]
 
 permissions:
   actions: write
   checks: read
 
-concurrency: m1-retry-window
+concurrency: retry-window-${{ github.ref_name }}
 
 jobs:
   first:
@@ -30,6 +30,7 @@ jobs:
           import json, os, time, urllib.request, urllib.error
 
           root = "https://api.github.com/repos/balladali/Telegram-iOS/"
+          branch = os.environ["GITHUB_REF_NAME"]
           sha = os.environ.get("REPLAY_SHA") or os.environ["GITHUB_SHA"]
           target = None
           def api(path, method="GET"):
@@ -57,7 +58,7 @@ jobs:
                   # Only watch a push build for the selected SHA on this branch.
                   if target is None:
                       runs = api(f"actions/workflows/m1-upstream.yml/runs?event=push&head_sha={sha}")["workflow_runs"]
-                      matching = [r for r in runs if r["head_branch"] == "ci/m1-upstream"]
+                      matching = [r for r in runs if r["head_branch"] == branch]
                       if not matching and not os.environ.get("REPLAY_SHA") and time.time() >= start + 300:
                           print("No paired build for this controller update.")
                           break
@@ -71,7 +72,7 @@ jobs:
                   run = api(target)
                   if (run["head_sha"] != sha
                           or run["path"] != ".github/workflows/m1-upstream.yml"
-                          or run["head_branch"] != "ci/m1-upstream"):
+                          or run["head_branch"] != branch):
                       raise RuntimeError("Unexpected M1 revision")
                   attempt = run["run_attempt"]
                   jobs = api(f"{target}/attempts/{attempt}/jobs")["jobs"]

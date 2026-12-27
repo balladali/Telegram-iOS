@@ -2,7 +2,7 @@ name: M1 retry for 24 hours
 on:
   push:
     branches: [ci/m1-upstream]
-    paths: [.github/workflows/m1-upstream.yml]
+    paths: [.github/workflows/m1-upstream.yml, .github/workflows/m1-retry.yml]
 
 permissions:
   actions: write
@@ -22,13 +22,15 @@ jobs:
         name: Retry only after hosted runner acquisition failure
         env:
           GH_TOKEN: ${{ github.token }}
+          # A controller-only push can watch a manually rerun build of its parent.
+          REPLAY_SHA: ${{ startsWith(github.event.head_commit.message, '[m1-retry]') && github.event.before || '' }}
         shell: python
         run: |
           import datetime as dt
           import json, os, time, urllib.request, urllib.error
 
           root = "https://api.github.com/repos/balladali/Telegram-iOS/"
-          sha = os.environ["GITHUB_SHA"]
+          sha = os.environ.get("REPLAY_SHA") or os.environ["GITHUB_SHA"]
           target = None
           def api(path, method="GET"):
               req = urllib.request.Request(root + path, method=method, headers={
@@ -52,11 +54,13 @@ jobs:
           print("UTC deadline", dt.datetime.fromtimestamp(deadline, dt.timezone.utc), flush=True)
           while time.time() < end:
               try:
-                  # Both workflows are triggered by the same push. Never retry
-                  # a previous revision or a manually dispatched build.
+                  # Only watch a push build for the selected SHA on this branch.
                   if target is None:
                       runs = api(f"actions/workflows/m1-upstream.yml/runs?event=push&head_sha={sha}")["workflow_runs"]
                       matching = [r for r in runs if r["head_branch"] == "ci/m1-upstream"]
+                      if not matching and not os.environ.get("REPLAY_SHA") and time.time() >= start + 300:
+                          print("No paired build for this controller update.")
+                          break
                       if not matching and time.time() < start + 300:
                           time.sleep(10)
                           continue

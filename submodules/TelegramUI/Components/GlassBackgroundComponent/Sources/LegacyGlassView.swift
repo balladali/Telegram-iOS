@@ -102,16 +102,26 @@ final class LegacyGlassView: UIView {
     private var maskLayer: CAShapeLayer?
     
     private let backdropLayer: CALayer?
+    private let blurView: UIVisualEffectView?
     private let backdropLayerDelegate: BackdropLayerDelegate
     
     override init(frame: CGRect) {
         self.backdropLayerDelegate = BackdropLayerDelegate()
-        self.backdropLayer = createBackdropLayer()
+        self.backdropLayer = LeangramInterfaceStyle.active == .liquidGlass ? createBackdropLayer() : nil
+        self.blurView = LeangramInterfaceStyle.active == .classicBlur ? UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial)) : nil
         
         super.init(frame: frame)
         
         self.layer.cornerCurve = .circular
         self.clipsToBounds = true
+        if LeangramInterfaceStyle.active != .liquidGlass {
+            self.isUserInteractionEnabled = false
+        }
+        if let blurView = self.blurView {
+            blurView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            blurView.frame = self.bounds
+            self.addSubview(blurView)
+        }
         
         if let backdropLayer = self.backdropLayer {
             self.layer.addSublayer(backdropLayer)
@@ -126,6 +136,22 @@ final class LegacyGlassView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
     
+    func updateMaterial(isDark: Bool, accent: UIColor?, clear: Bool) {
+        let appearance: UIUserInterfaceStyle = isDark ? .dark : .light
+        if self.overrideUserInterfaceStyle != appearance {
+            self.overrideUserInterfaceStyle = appearance
+        }
+        let base = UIColor(white: isDark ? 0.12 : 1.0, alpha: 1.0)
+        let tint = accent?.resolvedColor(with: UITraitCollection(userInterfaceStyle: appearance))
+        if let blurView = self.blurView {
+            blurView.contentView.backgroundColor = tint ?? base.withAlphaComponent(clear ? 0.08 : 0.25)
+        } else if let tint {
+            self.backgroundColor = base.mixedWith(tint.withAlphaComponent(1.0), alpha: tint.cgColor.alpha).withAlphaComponent(1.0)
+        } else {
+            self.backgroundColor = base
+        }
+    }
+
     func update(size: CGSize, cornerRadius: CGFloat, style: Style, transition: ComponentTransition) {
         self.update(size: size, shape: .roundedRect(cornerRadius: cornerRadius), style: style, transition: transition)
     }
@@ -138,11 +164,7 @@ final class LegacyGlassView: UIView {
         }
         self.params = params
         
-        guard let backdropLayer = self.backdropLayer else {
-            return
-        }
-        
-        if previousParams?.style != style {
+        if let backdropLayer = self.backdropLayer, previousParams?.style != style {
             if let blurFilter = CALayer.blur(), let colorMatrixFilter = CALayer.colorMatrix() {
                 switch style {
                 case .clear:
@@ -193,6 +215,7 @@ final class LegacyGlassView: UIView {
             transition.setFrame(layer: maskLayer, frame: CGRect(origin: CGPoint(), size: size))
             transition.setShapeLayerPath(layer: maskLayer, path: GlassBackgroundView.generateRoundedRectPath(size: size, cornerRadii: cornerRadii))
         }
+        guard let backdropLayer = self.backdropLayer else { return }
         transition.setFrame(layer: backdropLayer, frame: CGRect(origin: CGPoint(), size: size))
         
         if #available(iOS 17.0, *), DeviceMetrics.performance.isGraphicallyCapable {

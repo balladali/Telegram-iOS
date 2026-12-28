@@ -87,7 +87,8 @@ private final class InnerActionsContainerNode: ASDisplayNode {
         self.containerNode = ASDisplayNode()
         self.containerNode.clipsToBounds = true
         self.containerNode.cornerRadius = 14.0
-        self.containerNode.backgroundColor = presentationData.theme.contextMenu.backgroundColor
+        let menuColor = presentationData.theme.contextMenu.backgroundColor
+        self.containerNode.backgroundColor = LeangramInterfaceStyle.active == .flat ? menuColor.withAlphaComponent(1.0) : menuColor
 
         var requestUpdateAction: ((AnyHashable, ContextMenuActionItem) -> Void)?
         
@@ -194,7 +195,7 @@ private final class InnerActionsContainerNode: ASDisplayNode {
                 effectView.removeFromSuperview()
             }
         case .regular:
-            if self.effectView == nil {
+            if LeangramInterfaceStyle.active != .flat && self.effectView == nil {
                 let effectView: UIVisualEffectView
                 if #available(iOS 13.0, *) {
                     if self.presentationData.theme.rootController.keyboardColor == .dark {

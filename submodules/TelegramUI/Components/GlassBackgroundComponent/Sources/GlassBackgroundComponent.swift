@@ -651,7 +651,11 @@ public class GlassBackgroundView: UIView {
     /// The shape the legacy shadow image was drawn for (the clamped radii for a custom one).
     private var shadowImageShape: Shape?
 
-    public static var useCustomGlassImpl: Bool = false
+    private static var experimentalGlass = false
+    public static var useCustomGlassImpl: Bool {
+        get { LeangramInterfaceStyle.active != .liquidGlass || experimentalGlass }
+        set { experimentalGlass = newValue }
+    }
 
     /// The backdrop luminance native glass sees (`EffectSettingsContainerView`'s limits, applied to every luma UIKit
     /// reports by the `backdropLayer:didChangeLuma:` override in UIKitRuntimeUtils): the whole range on the theme's
@@ -702,9 +706,9 @@ public class GlassBackgroundView: UIView {
             self.nativeView = nil
             self.nativeViewClippingContext = nil
             self.nativeParamsView = nil
-            self.foregroundView = UIImageView()
+            self.foregroundView = LeangramInterfaceStyle.active == .liquidGlass ? UIImageView() : nil
             
-            self.shadowView = UIImageView()
+            self.shadowView = LeangramInterfaceStyle.active == .liquidGlass ? UIImageView() : nil
         }
         
         self.maskContainerView = UIView()
@@ -808,7 +812,7 @@ public class GlassBackgroundView: UIView {
     func update(size: CGSize, shape: Shape, isDark: Bool, tintColor: TintColor, isInteractive: Bool = false, isVisible: Bool = true, transition: ComponentTransition) {
         
         if let glassHighlightRecognizer = self.glassHighlightRecognizer {
-            glassHighlightRecognizer.isEnabled = isInteractive
+            glassHighlightRecognizer.isEnabled = isInteractive && LeangramInterfaceStyle.active == .liquidGlass
         }
         
         // UIKit can sample backdrop luminance synchronously while changing
@@ -845,6 +849,15 @@ public class GlassBackgroundView: UIView {
                 case .default:
                     style = .normal
                 }
+            }
+            if LeangramInterfaceStyle.active != .liquidGlass, self.params?.isDark != isDark || self.params?.tintColor != tintColor {
+                let accent: UIColor?
+                if case let .custom(_, color) = tintColor.kind {
+                    accent = color
+                } else {
+                    accent = nil
+                }
+                legacyView.updateMaterial(isDark: isDark, accent: accent, clear: style == .clear)
             }
             legacyView.update(size: size, shape: shape, style: style, transition: transition)
             transition.setFrame(view: legacyView, frame: CGRect(origin: CGPoint(), size: size))

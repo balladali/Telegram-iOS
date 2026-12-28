@@ -25,7 +25,9 @@ import WallpaperGridScreen
 import PeerNameColorItem
 import DeviceModel
 
-private enum LeangramAppearance {
+private struct LeangramAppearance: Equatable {
+    let style = LeangramInterfaceStyle.selected
+    let visibleKeys = Set(LeangramAppearance.switches.map { $0.key.preference }.filter { UserDefaults.standard.bool(forKey: $0) })
     static let switches: [(key: LeangramFeatures.Key, ru: String, en: String)] = [
         (.showStories, "Истории", "Stories"),
         (.showNews, "Вкладка «Новости»", "News tab"),
@@ -37,13 +39,10 @@ private enum LeangramAppearance {
         (.showGifts, "Подарки", "Gifts")
     ]
 
-    static func visibleKeys() -> Set<String> {
-        return Set(switches.map { $0.key.preference }.filter { UserDefaults.standard.bool(forKey: $0) })
-    }
 }
 
 private final class ThemeSettingsControllerArguments {
-    let visibleLeangramKeys: ValuePromise<Set<String>?>
+    let leangramAppearance: ValuePromise<LeangramAppearance?>
     let context: AccountContext
     let selectTheme: (PresentationThemeReference) -> Void
     let openThemeSettings: () -> Void
@@ -88,7 +87,7 @@ private final class ThemeSettingsControllerArguments {
         colorContextAction: @escaping (Bool, PresentationThemeReference, ThemeSettingsColorOption?, ASDisplayNode, ContextGesture?) -> Void
     ) {
         self.context = context
-        self.visibleLeangramKeys = ValuePromise<Set<String>?>(LeangramFeatures.isLeangram ? LeangramAppearance.visibleKeys() : nil)
+        self.leangramAppearance = ValuePromise<LeangramAppearance?>(LeangramFeatures.isLeangram ? LeangramAppearance() : nil)
         self.selectTheme = selectTheme
         self.openThemeSettings = openThemeSettings
         self.openWallpaperSettings = openWallpaperSettings
@@ -118,6 +117,7 @@ private enum ThemeSettingsControllerSection: Int32 {
     case icon
     case powerSaving
     case other
+    case leangramStyle
     case leangram
 }
 
@@ -164,6 +164,8 @@ private enum ThemeSettingsControllerEntry: ItemListNodeEntry {
     case sendWithCmdEnter(PresentationTheme, String, Bool)
     case showNextMediaOnTap(PresentationTheme, String, Bool)
     case showNextMediaOnTapInfo(PresentationTheme, String)
+    case styleHeader(PresentationTheme, String)
+    case styleChoice(PresentationTheme, Int, String, Bool)
     case leangramHeader(PresentationTheme, String)
     case leangramSwitch(PresentationTheme, Int, String, Bool)
     case leangramInfo(PresentationTheme, String)
@@ -182,6 +184,8 @@ private enum ThemeSettingsControllerEntry: ItemListNodeEntry {
                 return ThemeSettingsControllerSection.message.rawValue
             case .otherHeader, .sendWithCmdEnter, .showNextMediaOnTap, .showNextMediaOnTapInfo:
                 return ThemeSettingsControllerSection.other.rawValue
+            case .styleHeader, .styleChoice:
+                return ThemeSettingsControllerSection.leangramStyle.rawValue
             case .leangramHeader, .leangramSwitch, .leangramInfo:
                 return ThemeSettingsControllerSection.leangram.rawValue
         }
@@ -227,12 +231,16 @@ private enum ThemeSettingsControllerEntry: ItemListNodeEntry {
             return 17
         case .showNextMediaOnTapInfo:
             return 18
-        case .leangramHeader:
+        case .styleHeader:
             return 19
-        case let .leangramSwitch(_, index, _, _):
+        case let .styleChoice(_, index, _, _):
             return 20 + Int32(index)
+        case .leangramHeader:
+            return 20 + Int32(LeangramInterfaceStyle.allCases.count)
+        case let .leangramSwitch(_, index, _, _):
+            return 21 + Int32(LeangramInterfaceStyle.allCases.count + index)
         case .leangramInfo:
-            return 20 + Int32(LeangramAppearance.switches.count)
+            return 21 + Int32(LeangramInterfaceStyle.allCases.count + LeangramAppearance.switches.count)
         }
     }
     
@@ -346,6 +354,12 @@ private enum ThemeSettingsControllerEntry: ItemListNodeEntry {
                 } else {
                     return false
                 }
+            case let .styleHeader(theme, title):
+                guard case let .styleHeader(otherTheme, otherTitle) = rhs else { return false }
+                return theme === otherTheme && title == otherTitle
+            case let .styleChoice(theme, index, title, checked):
+                guard case let .styleChoice(otherTheme, otherIndex, otherTitle, otherChecked) = rhs else { return false }
+                return theme === otherTheme && index == otherIndex && title == otherTitle && checked == otherChecked
             case let .leangramHeader(theme, title):
                 if case let .leangramHeader(otherTheme, otherTitle) = rhs {
                     return theme === otherTheme && title == otherTitle
@@ -455,12 +469,18 @@ private enum ThemeSettingsControllerEntry: ItemListNodeEntry {
                 return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: title, value: value, sectionId: self.section, style: .blocks, updated: { value in
                     arguments.toggleShowNextMediaOnTap(value)
                 }, tag: ThemeSettingsEntryTag.tapForNextMedia)
-            case let .leangramHeader(_, title):
+            case let .styleChoice(_, index, title, checked):
+                return ItemListCheckboxItem(presentationData: presentationData, systemStyle: .glass, title: title, style: .left, checked: checked, zeroSeparatorInsets: false, sectionId: self.section, action: {
+                    let style = LeangramInterfaceStyle.allCases[index]
+                    UserDefaults.standard.set(style.rawValue, forKey: LeangramInterfaceStyle.preferenceKey)
+                    arguments.leangramAppearance.set(LeangramAppearance())
+                })
+            case let .styleHeader(_, title), let .leangramHeader(_, title):
                 return ItemListSectionHeaderItem(presentationData: presentationData, text: title, sectionId: self.section)
             case let .leangramSwitch(_, index, title, value):
                 return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: title, value: value, sectionId: self.section, style: .blocks, updated: { updated in
                     UserDefaults.standard.set(updated, forKey: LeangramAppearance.switches[index].key.preference)
-                    arguments.visibleLeangramKeys.set(LeangramAppearance.visibleKeys())
+                    arguments.leangramAppearance.set(LeangramAppearance())
                 })
             case let .leangramInfo(_, text), let .showNextMediaOnTapInfo(_, text):
                 return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
@@ -469,7 +489,7 @@ private enum ThemeSettingsControllerEntry: ItemListNodeEntry {
 }
 
 private func themeSettingsControllerEntries(
-    visibleLeangramKeys: Set<String>?,
+    leangramAppearance: LeangramAppearance?,
     presentationData: PresentationData,
     presentationThemeSettings: PresentationThemeSettings,
     chatSettings: ChatSettings,
@@ -572,11 +592,24 @@ private func themeSettingsControllerEntries(
     }
     entries.append(.showNextMediaOnTap(presentationData.theme, strings.Appearance_ShowNextMediaOnTap, mediaSettings.showNextMediaOnTap))
     entries.append(.showNextMediaOnTapInfo(presentationData.theme, strings.Appearance_ShowNextMediaOnTapInfo))
-    if let visibleLeangramKeys {
+    if let leangramAppearance {
         let russian = strings.baseLanguageCode.hasPrefix("ru")
+        let pending = leangramAppearance.style != LeangramInterfaceStyle.active
+        let title = russian ? "Leangram · Стиль интерфейса" : "Leangram · Interface style"
+        let hint = russian ? "Стиль сменится после перезапуска" : "Style changes after restart"
+        entries.append(.styleHeader(presentationData.theme, pending ? hint : title))
+        for (index, style) in LeangramInterfaceStyle.allCases.enumerated() {
+            let label: String
+            switch style {
+            case .liquidGlass: label = "Liquid Glass"
+            case .classicBlur: label = "Classic Blur"
+            case .flat: label = "Flat"
+            }
+            entries.append(.styleChoice(presentationData.theme, index, label, style == leangramAppearance.style))
+        }
         entries.append(.leangramHeader(presentationData.theme, russian ? "Leangram · Показывать" : "Leangram · Show"))
         for (index, option) in LeangramAppearance.switches.enumerated() {
-            entries.append(.leangramSwitch(presentationData.theme, index, russian ? option.ru : option.en, visibleLeangramKeys.contains(option.key.preference)))
+            entries.append(.leangramSwitch(presentationData.theme, index, russian ? option.ru : option.en, leangramAppearance.visibleKeys.contains(option.key.preference)))
         }
         entries.append(.leangramInfo(presentationData.theme, russian
             ? "Скрытие не отменяет подписки. Чеки, стоимость сообщений и важные уведомления остаются видны. Перезапустите Leangram, чтобы применить изменения для всех аккаунтов на этом устройстве."
@@ -1184,7 +1217,7 @@ public func themeSettingsController(context: AccountContext, focusOnItemTag: The
     
     let signal = combineLatest(
         queue: .mainQueue(),
-        arguments.visibleLeangramKeys.get(),
+        arguments.leangramAppearance.get(),
         context.sharedContext.presentationData,
         context.sharedContext.accountManager.sharedData(keys: [
             ApplicationSpecificSharedDataKeys.presentationThemeSettings,
@@ -1200,7 +1233,7 @@ public func themeSettingsController(context: AccountContext, focusOnItemTag: The
         context.account.postbox.peerView(id: context.account.peerId),
         context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
     )
-    |> map { visibleLeangramKeys, presentationData, sharedData, cloudThemes, availableAppIcons, currentAppIconName, removedThemeIndexes, animatedEmojiStickers, peerView, accountPeer -> (ItemListControllerState, (ItemListNodeState, Any)) in
+    |> map { leangramAppearance, presentationData, sharedData, cloudThemes, availableAppIcons, currentAppIconName, removedThemeIndexes, animatedEmojiStickers, peerView, accountPeer -> (ItemListControllerState, (ItemListNodeState, Any)) in
         let settings = sharedData.entries[ApplicationSpecificSharedDataKeys.presentationThemeSettings]?.get(PresentationThemeSettings.self) ?? PresentationThemeSettings.defaultSettings
         let chatSettings = sharedData.entries[ApplicationSpecificSharedDataKeys.chatSettings]?.get(ChatSettings.self) ?? ChatSettings.defaultSettings
         let mediaSettings = sharedData.entries[ApplicationSpecificSharedDataKeys.mediaDisplaySettings]?.get(MediaDisplaySettings.self) ?? MediaDisplaySettings.defaultSettings
@@ -1253,7 +1286,7 @@ public func themeSettingsController(context: AccountContext, focusOnItemTag: The
         let showsBubbleModeSwitch = showsBubbleFreeModeSetting(isBubbleFreeModeAvailable: isBubbleFreeModeAvailable(appConfiguration: context.currentAppConfiguration.with { $0 }), isInUse: !bubbleMode)
         
         let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text(presentationData.strings.Appearance_Title), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back))
-        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: themeSettingsControllerEntries(visibleLeangramKeys: visibleLeangramKeys, presentationData: presentationData, presentationThemeSettings: settings, chatSettings: chatSettings, mediaSettings: mediaSettings, themeReference: themeReference, availableThemes: availableThemes, availableAppIcons: availableAppIcons, currentAppIconName: currentAppIconName, isPremium: isPremium, chatThemes: chatThemes, animatedEmojiStickers: animatedEmojiStickers, accountPeer: accountPeer, nameColors: context.peerNameColors, showsBubbleModeSwitch: showsBubbleModeSwitch), style: .blocks, ensureVisibleItemTag: focusOnItemTag, animateChanges: bubbleModeChanged)
+        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: themeSettingsControllerEntries(leangramAppearance: leangramAppearance, presentationData: presentationData, presentationThemeSettings: settings, chatSettings: chatSettings, mediaSettings: mediaSettings, themeReference: themeReference, availableThemes: availableThemes, availableAppIcons: availableAppIcons, currentAppIconName: currentAppIconName, isPremium: isPremium, chatThemes: chatThemes, animatedEmojiStickers: animatedEmojiStickers, accountPeer: accountPeer, nameColors: context.peerNameColors, showsBubbleModeSwitch: showsBubbleModeSwitch), style: .blocks, ensureVisibleItemTag: focusOnItemTag, animateChanges: bubbleModeChanged)
         
         return (controllerState, (listState, arguments))
     }

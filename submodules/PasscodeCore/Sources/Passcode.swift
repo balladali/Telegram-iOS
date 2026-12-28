@@ -15,7 +15,10 @@ public struct PasscodeConfiguration: Equatable, Sendable {
     public let biometricKeychainService: String?
     public let keychainScope: String?
 
-    public init(appGroupIdentifier: String, processRole: ProcessRole, biometricKeychainService: String? = nil, keychainScope: String? = nil) {
+    public let usePrivateStorage: Bool
+
+    public init(appGroupIdentifier: String, processRole: ProcessRole, biometricKeychainService: String? = nil, keychainScope: String? = nil, usePrivateStorage: Bool = false) {
+        self.usePrivateStorage = usePrivateStorage
         self.appGroupIdentifier = appGroupIdentifier
         self.processRole = processRole
         self.biometricKeychainService = biometricKeychainService
@@ -71,8 +74,12 @@ public final class PasscodeEnvironment: @unchecked Sendable {
 
     public func sharedAccessGroup() throws -> String {
         self.mutex.lock()
-        defer { self.mutex.unlock() }
-        guard let configuration = self.configuration else { throw PasscodeError.unavailable }
+        let current = self.configuration
+        self.mutex.unlock()
+        guard let configuration = current else { throw PasscodeError.unavailable }
+        if configuration.usePrivateStorage {
+            return try self.privateAccessGroup()
+        }
         return configuration.appGroupIdentifier
     }
 

@@ -8,6 +8,7 @@ import TelegramPresentationData
 import GlassBackgroundComponent
 import HorizontalTabsComponent
 import NewsFeedSupport
+import TelegramCore
 
 /// The For you | Added tabs: the same glass `HorizontalTabsComponent` the Peer Info media tabs use
 /// (`PeerInfoPaneContainerNode`), on a `GlassBackgroundView` inside a `GlassBackgroundContainerView`, in its `.fill`
@@ -37,7 +38,10 @@ final class NewsSegmentNode: ASDisplayNode {
         return HorizontalTabsComponent(
             context: context,
             theme: theme,
-            tabs: titles.enumerated().map { index, title -> HorizontalTabsComponent.Tab in
+            tabs: titles.enumerated().compactMap { index, title -> HorizontalTabsComponent.Tab? in
+                guard index == 0 ? LeangramFeatures.showNews : LeangramFeatures.showAdded else {
+                    return nil
+                }
                 return HorizontalTabsComponent.Tab(
                     id: AnyHashable(index),
                     content: .title(HorizontalTabsComponent.Tab.Title(text: title, entities: [], enableAnimations: false)),
@@ -61,7 +65,7 @@ final class NewsSegmentNode: ASDisplayNode {
         }
         let size = self.measuringTabs.update(
             transition: .immediate,
-            component: AnyComponent(self.tabsComponent(context: context, theme: theme, strings: strings, selectedIndex: 0, layout: .fit, liftWhileSwitching: false, action: { _ in })),
+            component: AnyComponent(self.tabsComponent(context: context, theme: theme, strings: strings, selectedIndex: LeangramFeatures.showNews ? 0 : 1, layout: .fit, liftWhileSwitching: false, action: { _ in })),
             environment: {},
             containerSize: CGSize(width: 1000.0, height: NewsHeaderMetrics.islandHeight)
         )

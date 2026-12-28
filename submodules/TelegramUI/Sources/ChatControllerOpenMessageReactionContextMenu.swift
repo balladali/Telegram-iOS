@@ -393,6 +393,7 @@ extension ChatControllerImpl {
     }
     
     func openMessageSendStarsScreen(message: EngineMessage) {
+        guard LeangramFeatures.showStars else { return }
         guard canSendReactionsToChat(self.presentationInterfaceState) else {
             return
         }

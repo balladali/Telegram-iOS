@@ -46,6 +46,16 @@ import OpenInExternalAppUI
 import CreateBotScreen
 import WalletSendScreen
 
+func leangramHiddenFeatureAlert(context: AccountContext, presentationData: PresentationData) -> ViewController {
+    let strings = presentationData.strings
+    let text = strings.baseLanguageCode.hasPrefix("ru")
+        ? "Эта функция скрыта. Включите её в Настройках → Оформление → Leangram и перезапустите приложение."
+        : "This feature is hidden. Enable it in Settings → Appearance → Leangram and restart the app."
+    return textAlertController(context: context, title: nil, text: text, actions: [
+        TextAlertAction(type: .defaultAction, title: strings.Common_OK, action: {})
+    ])
+}
+
 private func defaultNavigationForPeerId(_ peerId: EnginePeer.Id?, navigation: ChatControllerInteractionNavigateToPeer) -> ChatControllerInteractionNavigateToPeer {
     if case .default = navigation {
         if let peerId = peerId {
@@ -88,6 +98,27 @@ func openResolvedUrlImpl(
         updatedPresentationData = nil
     }
     let presentationData = updatedPresentationData?.initial ?? context.sharedContext.currentPresentationData.with { $0 }
+    let hiddenInLeangram: Bool
+    switch resolvedUrl {
+    case .premiumOffer:
+        hiddenInLeangram = !LeangramFeatures.showPremiumOffers
+    case .premiumMultiGift:
+        hiddenInLeangram = !LeangramFeatures.showGifts || !LeangramFeatures.showPremiumOffers
+    case .gift, .auction, .giftCollection, .sendGift:
+        hiddenInLeangram = !LeangramFeatures.showGifts
+    case .starsTopup, .stars:
+        hiddenInLeangram = !LeangramFeatures.showStars
+    case let .invoice(_, invoice):
+        hiddenInLeangram = !LeangramFeatures.showStars && invoice?.currency == "XTR"
+    default:
+        hiddenInLeangram = false
+    }
+    if hiddenInLeangram {
+        dismissInput()
+        present(leangramHiddenFeatureAlert(context: context, presentationData: presentationData), nil)
+        return
+    }
+
     switch resolvedUrl {
         case let .externalUrl(url):
             context.sharedContext.openExternalUrl(context: context, urlContext: urlContext, url: url, forceExternal: forceExternal, presentationData: context.sharedContext.currentPresentationData.with { $0 }, navigationController: navigationController, dismissInput: dismissInput)

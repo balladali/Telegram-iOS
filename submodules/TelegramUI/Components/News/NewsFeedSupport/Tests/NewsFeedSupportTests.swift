@@ -168,6 +168,21 @@ final class NewsFeedSupportTests: XCTestCase {
 
     private let devValues: [Double?] = [nil, 0.0, 1.0]
 
+    func testLocalNewsChoicesRespectAccountAccess() {
+        for forYou in [false, true] {
+            for added in [false, true] {
+                for premium in [false, true] {
+                    for access in ["enabled", "premium", "disabled", "unknown"] {
+                        let configuration = self.configuration(.string(access))
+                        let permitted = access == "enabled" || (access == "premium" && premium)
+                        XCTAssertEqual(isNewsFeedEnabled(appConfiguration: configuration, isPremium: premium, apiIsAvailable: true, showForYou: forYou, showAdded: added), permitted && (forYou || added))
+                        XCTAssertFalse(isNewsFeedEnabled(appConfiguration: configuration, isPremium: premium, apiIsAvailable: false, showForYou: forYou, showAdded: added))
+                    }
+                }
+            }
+        }
+    }
+
     func testTheKeyIsNewsFeed() {
         XCTAssertEqual(newsFeedAppConfigurationKey, "news_feed")
     }

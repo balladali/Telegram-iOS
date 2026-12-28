@@ -52,7 +52,12 @@ private func appsEntryId() -> ItemCacheEntryId {
     return ItemCacheEntryId(collectionId: Namespaces.CachedItemCollection.recommendedApps, key: cacheKey)
 }
 
+private func channelRecommendationsEnabled(_ peerId: EnginePeer.Id?) -> Bool {
+    return peerId == nil ? LeangramFeatures.showSearchRecommendations : LeangramFeatures.showSimilarChannels
+}
+
 func _internal_requestRecommendedChannels(account: Account, peerId: EnginePeer.Id?, forceUpdate: Bool) -> Signal<Never, NoError> {
+    guard channelRecommendationsEnabled(peerId) else { return .complete() }
     return account.postbox.transaction { transaction -> (Peer?, Bool) in
         if let peerId {
             guard let channel = transaction.getPeer(peerId) as? TelegramChannel, case .broadcast = channel.info else {
@@ -215,6 +220,7 @@ public struct RecommendedChannels: Equatable {
 }
 
 func _internal_recommendedChannelPeerIds(account: Account, peerId: EnginePeer.Id?) -> Signal<[EnginePeer.Id]?, NoError> {
+    guard channelRecommendationsEnabled(peerId) else { return .single(nil) }
     let key = PostboxViewKey.cachedItem(entryId(peerId: peerId))
     return account.postbox.combinedView(keys: [key])
     |> mapToSignal { views -> Signal<[EnginePeer.Id]?, NoError> in
@@ -237,6 +243,7 @@ func _internal_recommendedAppPeerIds(account: Account) -> Signal<[EnginePeer.Id]
 }
 
 func _internal_recommendedChannels(account: Account, peerId: EnginePeer.Id?) -> Signal<RecommendedChannels?, NoError> {
+    guard channelRecommendationsEnabled(peerId) else { return .single(nil) }
     let key = PostboxViewKey.cachedItem(entryId(peerId: peerId))
     return account.postbox.combinedView(keys: [key])
     |> mapToSignal { views -> Signal<RecommendedChannels?, NoError> in

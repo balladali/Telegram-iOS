@@ -221,8 +221,10 @@ enum SettingsRowBuilder {
                     let languageName = strings.primaryComponent.localizedName
                     cardRows.append(disclosure("language", icon: PresentationResourcesSettings.language, title: strings.Settings_AppLanguage, value: .text(languageName.isEmpty ? strings.Localization_LanguageName : languageName), destination: .language))
                 case .premium:
+                    guard LeangramFeatures.showPremiumOffers else { continue }
                     cardRows.append(disclosure("premium", icon: PresentationResourcesSettings.premium, title: strings.Settings_Premium, destination: .premium))
                 case let .stars(showsBalance):
+                    guard LeangramFeatures.showStars else { continue }
                     var value: ProfileDisclosureRowContent.Value = .none
                     if showsBalance, let starsState = data.starsState {
                         value = .attributed(balanceText(formatStarsAmountText(starsState.balance, dateTimeFormat: dateTimeFormat), fontSize: c.fontSize, color: c.colors.label, dateTimeFormat: dateTimeFormat))
@@ -237,6 +239,7 @@ enum SettingsRowBuilder {
                 case .business:
                     cardRows.append(disclosure("business", icon: PresentationResourcesSettings.business, title: strings.Settings_Business, destination: .businessSetup))
                 case .sendGift:
+                    guard LeangramFeatures.showGifts else { continue }
                     cardRows.append(disclosure("sendGift", icon: PresentationResourcesSettings.premiumGift, title: strings.Settings_SendGift, destination: .premiumGift))
                 case .passport:
                     cardRows.append(disclosure("passport", icon: PresentationResourcesSettings.passport, title: strings.Settings_Passport, destination: .passport))
@@ -316,7 +319,7 @@ func settingsFacts(data: PeerInfoScreenData, context: AccountContext) -> Setting
     }
     #endif
     f.powerSavingOn = data.isPowerSavingEnabled == true
-    f.premiumDisabled = PremiumConfiguration.with(appConfiguration: appConfiguration).isPremiumDisabled
+    f.premiumDisabled = PremiumConfiguration.with(appConfiguration: appConfiguration).isPremiumPurchaseBlocked
     f.contextIsPremium = context.isPremium
     if let starsState = data.starsState {
         f.starsValue = starsState.balance.value

@@ -2041,7 +2041,7 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
         |> map { peer, peerReactionSettings, preferencesView -> (MessageReaction.Reaction?, Bool) in
             var areStarsEnabled: Bool = false
             if let peerReactionSettings, let value = peerReactionSettings.knownValue?.starsAllowed {
-                areStarsEnabled = value
+                areStarsEnabled = value && LeangramFeatures.showStars
             }
 
             let reactionSettings: ReactionSettings
@@ -2054,7 +2054,11 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
             if case let .user(user) = peer {
                 hasPremium = user.isPremium
             }
-            return (reactionSettings.effectiveQuickReaction(hasPremium: hasPremium), areStarsEnabled)
+            let quickReaction = reactionSettings.effectiveQuickReaction(hasPremium: hasPremium)
+            if !LeangramFeatures.showStars, case .stars = quickReaction {
+                return (nil, false)
+            }
+            return (quickReaction, areStarsEnabled)
         }
         |> distinctUntilChanged(isEqual: { lhs, rhs in
             return lhs.0 == rhs.0 && lhs.1 == rhs.1

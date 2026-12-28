@@ -1985,7 +1985,9 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         
         self.displayNodeDidLoad()
         
-        if case .chatList = self.location {
+        if !LeangramFeatures.showStories {
+            self.storiesReady.set(.single(true))
+        } else if case .chatList = self.location {
             let automaticDownloadNetworkType = context.account.networkType
             |> map { type -> MediaAutoDownloadNetworkType in
                 switch type {

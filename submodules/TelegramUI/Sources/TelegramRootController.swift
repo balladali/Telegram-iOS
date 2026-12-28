@@ -219,8 +219,8 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
             chatListController.tabBarItem.accessibilityValue = sharedContext.switchingData.chatListBadgeAccessibilityValue
         }
         let callListController = CallListController(context: self.context, mode: .tab)
-        // Created even when hidden, like the calls tab: `updateRootControllers` shows and hides it.
-        let newsController = NewsScreen(context: self.context)
+        // Server access can change at runtime. Local choices are fixed for the process.
+        let newsController = (LeangramFeatures.showNews || LeangramFeatures.showAdded) ? NewsScreen(context: self.context) : nil
         
         var controllers: [ViewController] = []
         
@@ -235,7 +235,7 @@ public final class TelegramRootController: NavigationController, TelegramRootCon
         if showCallsTab {
             controllers.append(callListController)
         }
-        if showNewsTab {
+        if showNewsTab, let newsController {
             controllers.append(newsController)
         }
         controllers.append(chatListController)

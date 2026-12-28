@@ -2115,6 +2115,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                     }
                     
                     if case .stars = chosenReaction {
+                        guard LeangramFeatures.showStars else { return }
                         if !canSendReactionsToChat(strongSelf.presentationInterfaceState) {
                             strongSelf.displaySendReactionRestrictedToast()
                             return
@@ -2434,7 +2435,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                             }
                         }
                         
-                        if !strongSelf.presentationInterfaceState.isPremium && mappedUpdatedReactions.count > strongSelf.context.userLimits.maxReactionsPerMessage {
+                        if LeangramFeatures.showPremiumOffers && !strongSelf.presentationInterfaceState.isPremium && mappedUpdatedReactions.count > strongSelf.context.userLimits.maxReactionsPerMessage {
                             let _ = (ApplicationSpecificNotice.incrementMultipleReactionsSuggestion(accountManager: strongSelf.context.sharedContext.accountManager)
                                      |> deliverOnMainQueue).startStandalone(next: { [weak self] count in
                                 guard let self else {
@@ -3089,6 +3090,10 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                             if !isAdmin, let funds {
                                 switch funds.amount.currency {
                                 case .stars:
+                                    guard LeangramFeatures.showStars else {
+                                        strongSelf.present(leangramHiddenFeatureAlert(context: strongSelf.context, presentationData: strongSelf.presentationData), in: .window(.root))
+                                        return
+                                    }
                                     var balance: StarsAmount?
                                     if let starsContext = strongSelf.context.starsContext {
                                         let state = await (starsContext.state |> take(1) |> deliverOnMainQueue).get()
@@ -3915,6 +3920,13 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                 }
                 
                 for media in message.media {
+                    if !LeangramFeatures.showStars {
+                        let invoice = media as? TelegramMediaInvoice
+                        if media is TelegramMediaPaidContent || (invoice?.currency == "XTR" && invoice?.receiptMessageId == nil) {
+                            strongSelf.present(leangramHiddenFeatureAlert(context: strongSelf.context, presentationData: strongSelf.presentationData), in: .window(.root))
+                            return
+                        }
+                    }
                     if let paidContent = media as? TelegramMediaPaidContent {
                         let progressSignal = Signal<Never, NoError> { _ in
                             params?.progress?.set(.single(true))

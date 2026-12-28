@@ -44,6 +44,12 @@ public enum PremiumIntroEntryTag {
 private let doNotHideAdsTag = GenericComponentViewTag()
 
 public enum PremiumSource: Equatable {
+    fileprivate var showsPurchaseOffer: Bool {
+        // Registration can require a purchase. Keep its flow and gift redemption intact.
+        if case .auth = self { return true }
+        return LeangramFeatures.showPremiumOffers
+    }
+
     public static func == (lhs: PremiumSource, rhs: PremiumSource) -> Bool {
         switch lhs {
         case .settings:
@@ -2024,7 +2030,7 @@ private final class PremiumIntroScreenContentComponent: CombinedComponent {
             let updateIsFocused = context.component.updateIsFocused
             
             let layoutOptions = {
-                if let products = state.products, products.count > 1, state.isPremium == false || (!context.component.justBought && state.canUpgrade) {
+                if context.component.source.showsPurchaseOffer, let products = state.products, products.count > 1, state.isPremium == false || (!context.component.justBought && state.canUpgrade) {
                     var optionsItems: [SectionGroupComponent.Item] = []
                     
                     let shortestProductPrice: (Int64, NSDecimalNumber)
@@ -3307,7 +3313,7 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                 return
             }
             
-            guard let inAppPurchaseManager = self.screenContext.inAppPurchaseManager,
+            guard self.source.showsPurchaseOffer, let inAppPurchaseManager = self.screenContext.inAppPurchaseManager,
                   let premiumProduct = self.products?.first(where: { $0.id == self.selectedProductId }) else {
                 return
             }
@@ -3740,7 +3746,15 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
             let buttonInsets = ContainerViewLayout.concentricInsets(bottomInset: environment.safeInsets.bottom, innerDiameter: 52.0, sideInset: 30.0)
             let bottomPanelPadding: CGFloat = 12.0
             let bottomInset: CGFloat = environment.safeInsets.bottom > 0.0 ? environment.safeInsets.bottom + 5.0 : bottomPanelPadding
-            let bottomPanelHeight: CGFloat = state.isPremium == true && !state.canUpgrade ? bottomInset : bottomPanelPadding + 52.0 + bottomInset
+            var isUnusedGift = false
+            if case let .gift(fromId, _, _, giftCode) = context.component.source, let accountContext = context.component.screenContext.context {
+                if let giftCode, giftCode.usedDate == nil, fromId != accountContext.account.peerId {
+                    isUnusedGift = true
+                }
+            }
+
+            let buttonIsHidden = state.justBought || !(isUnusedGift || (context.component.source.showsPurchaseOffer && (state.canUpgrade || state.isPremium != true)))
+            let bottomPanelHeight: CGFloat = buttonIsHidden ? bottomInset : bottomPanelPadding + 52.0 + bottomInset
                        
             let scrollContent = scrollContent.update(
                 component: ScrollComponent<EnvironmentType>(
@@ -3871,24 +3885,6 @@ private final class PremiumIntroScreenComponent: CombinedComponent {
                 .opacity(max(0.0, 1.0 - titleAlpha * 1.8)),
                 container: context.component.overNavigationContainer
             )
-            
-            var isUnusedGift = false
-            if case let .gift(fromId, _, _, giftCode) = context.component.source, let accountContext = context.component.screenContext.context {
-                if let giftCode, giftCode.usedDate == nil, fromId != accountContext.account.peerId {
-                    isUnusedGift = true
-                }
-            }
-            
-            var buttonIsHidden = true
-            if !state.justBought {
-                if isUnusedGift {
-                    buttonIsHidden = false
-                } else if state.canUpgrade {
-                    buttonIsHidden = false
-                } else if !(state.isPremium ?? false) {
-                    buttonIsHidden = false
-                }
-            }
             
             if !buttonIsHidden {
                 let buttonTitle: String

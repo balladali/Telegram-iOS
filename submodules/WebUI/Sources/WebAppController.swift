@@ -1409,6 +1409,10 @@ public final class WebAppController: ViewController, AttachmentContainable {
                     }
                     |> deliverOnMainQueue).start(next: { [weak self] invoice in
                         if let strongSelf = self, let invoice, let navigationController = strongSelf.controller?.getNavigationController() {
+                            if !LeangramFeatures.showStars && invoice.currency == "XTR" {
+                                strongSelf.sendInvoiceClosedEvent(slug: slug, result: .cancelled)
+                                return
+                            }
                             let inputData = Promise<BotCheckoutController.InputData?>()
                             inputData.set(BotCheckoutController.InputData.fetch(context: strongSelf.context, source: .slug(slug))
                             |> map(Optional.init)

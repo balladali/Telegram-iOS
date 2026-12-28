@@ -962,7 +962,15 @@ private func premiumSearchableItems(context: AccountContext) -> [SettingsSearcha
         )
     )
    
-    return items
+    return items.filter { item in
+        guard let id = item.id.base as? String else { return true }
+        switch id.split(separator: "/").first {
+        case "premium": return LeangramFeatures.showPremiumOffers
+        case "stars": return LeangramFeatures.showStars && (id != "stars/gift" || LeangramFeatures.showGifts)
+        case "send-gift": return LeangramFeatures.showGifts
+        default: return true
+        }
+    }
 }
 
 private func myProfileSearchableItems(context: AccountContext) -> [SettingsSearchableItem] {
@@ -4481,6 +4489,12 @@ func settingsSearchableItems(
         )
         allItems.append(deleteAccount)
     
+        if !LeangramFeatures.showGifts {
+            allItems.removeAll { item in
+                guard let id = item.id.base as? String else { return false }
+                return id == "my-profile/gifts" || id.hasSuffix("/use-gift") || id == "privacy/gifts" || id.hasPrefix("privacy/gifts/")
+            }
+        }
         return allItems
     }
 }

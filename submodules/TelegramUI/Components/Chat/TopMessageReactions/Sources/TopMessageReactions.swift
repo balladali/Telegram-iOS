@@ -37,7 +37,7 @@ public func peerMessageAllowedReactions(context: AccountContext, message: Engine
         
         var areStarsEnabled: Bool = false
         if let value = reactionSettings.knownValue?.starsAllowed {
-            areStarsEnabled = value
+            areStarsEnabled = value && LeangramFeatures.showStars
         }
         
         if let peer, !canSendReactionsToPeer(peer, ignoreDefault: ignoreDefault) {
@@ -452,7 +452,9 @@ public func topMessageReactions(context: AccountContext, message: EngineRawMessa
             }
         }
         
-        if allowedReactionsAndFiles.areStarsEnabled {
+        if !LeangramFeatures.showStars {
+            result.removeAll(where: { $0.reaction.rawValue == .stars })
+        } else if allowedReactionsAndFiles.areStarsEnabled {
             result.removeAll(where: { $0.reaction.rawValue == .stars })
             if let reaction = availableReactions.reactions.first(where: { $0.value == .stars }) {
                 if let centerAnimation = reaction.centerAnimation, let aroundAnimation = reaction.aroundAnimation {

@@ -4549,10 +4549,18 @@ extension ChatControllerImpl {
             guard let self else {
                 return
             }
+            guard LeangramFeatures.showPremiumOffers else {
+                self.present(leangramHiddenFeatureAlert(context: self.context, presentationData: self.presentationData), in: .window(.root))
+                return
+            }
             let controller = self.context.sharedContext.makePremiumIntroController(context: self.context, source: .messageTags, forceDark: false, dismissed: nil)
             self.push(controller)
         }, openStarsPurchase: { [weak self] requiredStars in
             guard let self, let starsContext = self.context.starsContext else {
+                return
+            }
+            guard LeangramFeatures.showStars else {
+                self.present(leangramHiddenFeatureAlert(context: self.context, presentationData: self.presentationData), in: .window(.root))
                 return
             }
             let _ = (self.context.engine.payments.starsTopUpOptions()

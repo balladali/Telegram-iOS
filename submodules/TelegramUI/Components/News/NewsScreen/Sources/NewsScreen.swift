@@ -445,15 +445,17 @@ public final class NewsScreen: ViewController {
                 Queue.mainQueue().after(0.25, {
                     self?.newsNode.reloadFeed()
                 })
-            })),
-            .action(ContextMenuActionItem(text: strings.News_MarkAllAsRead, icon: { theme in
+            }))
+        ]
+        if LeangramFeatures.showAdded {
+            items.append(.action(ContextMenuActionItem(text: strings.News_MarkAllAsRead, icon: { theme in
                 return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/ReadAll"), color: theme.contextMenu.primaryColor)
             }, action: { [weak self] _, f in
                 f(.default)
                 self?.newsNode.markAllAsRead()
-            })),
-            .separator
-        ]
+            })))
+        }
+        items.append(.separator)
         // Compact or expanded posts: the size icon on the left (`iconPosition: .left`), the current one checked on the
         // right, where the item draws its `additionalLeftIcon` despite the name (the rich-text editor's list items).
         for (mode, title, iconName) in [(NewsFeedDisplayMode.compact, strings.News_Display_Compact, "Chat/Context Menu/MediaSizeCollapse"), (NewsFeedDisplayMode.expanded, strings.News_Display_Expanded, "Chat/Context Menu/MediaSizeExpand")] {

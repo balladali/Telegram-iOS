@@ -412,9 +412,9 @@ public final class GlobalControlPanelsContext {
                         return .single(.setupPhoto(accountPeer))
                     } else if suggestions.contains(.gracePremium) {
                         return .single(.premiumGrace)
-                    } else if suggestions.contains(.xmasPremiumGift) {
+                    } else if LeangramFeatures.showGifts && LeangramFeatures.showPremiumOffers && suggestions.contains(.xmasPremiumGift) {
                         return .single(.xmasPremiumGift)
-                    } else if suggestions.contains(.annualPremium) || suggestions.contains(.upgradePremium) || suggestions.contains(.restorePremium), let inAppPurchaseManager = context.inAppPurchaseManager {
+                    } else if LeangramFeatures.showPremiumOffers, suggestions.contains(.annualPremium) || suggestions.contains(.upgradePremium) || suggestions.contains(.restorePremium), let inAppPurchaseManager = context.inAppPurchaseManager {
                         return inAppPurchaseManager.availableProducts
                         |> map { products -> ChatListNotice? in
                             if products.count > 1 {
@@ -454,7 +454,7 @@ public final class GlobalControlPanelsContext {
                                 return nil
                             }
                         }
-                    } else if !todayBirthdayPeerIds.isEmpty {
+                    } else if LeangramFeatures.showGifts && LeangramFeatures.showPremiumOffers && !todayBirthdayPeerIds.isEmpty {
                         return context.engine.data.get(
                             EngineDataMap(todayBirthdayPeerIds.map(TelegramEngine.EngineData.Item.Peer.Peer.init(id:)))
                         )

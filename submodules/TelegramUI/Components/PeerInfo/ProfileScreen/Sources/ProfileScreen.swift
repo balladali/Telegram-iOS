@@ -669,7 +669,7 @@ public final class ProfileScreen: ViewControllerComponentContainer, PeerInfoScre
     }
 
     private func subscribeToOrbitGiftsIfNeeded(data: PeerInfoScreenData) {
-        guard let giftsContext = data.profileGiftsContext, let peer = data.peer, giftsContext !== self.orbitGiftsContext, profileShowsGiftOrbits(kind: self.orbitGiftsKind(data: data)) else {
+        guard LeangramFeatures.showGifts, let giftsContext = data.profileGiftsContext, let peer = data.peer, giftsContext !== self.orbitGiftsContext, profileShowsGiftOrbits(kind: self.orbitGiftsKind(data: data)) else {
             return
         }
         self.orbitGiftsContext = giftsContext

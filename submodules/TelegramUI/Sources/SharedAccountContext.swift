@@ -4119,7 +4119,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         }
         
         let optionsPromise = Promise<[StarsTopUpOption]?>(nil)
-        if let state = context.starsContext?.currentState, state.balance < StarsAmount(value: 100, nanos: 0) {
+        if LeangramFeatures.showStars, let state = context.starsContext?.currentState, state.balance < StarsAmount(value: 100, nanos: 0) {
             optionsPromise.set(context.engine.payments.starsTopUpOptions()
             |> map(Optional.init))
         }
@@ -4183,6 +4183,11 @@ public final class SharedAccountContextImpl: SharedAccountContext {
             }
             controller.view.window?.endEditing(true)
             
+            if !LeangramFeatures.showGifts || (transferStars > 0 && !LeangramFeatures.showStars) {
+                let presentationData = context.sharedContext.currentPresentationData.with { $0 }
+                controller.present(leangramHiddenFeatureAlert(context: context, presentationData: presentationData), in: .window(.root))
+                return
+            }
             var dismissAlertImpl: (() -> Void)?
             let alertController = giftTransferAlertController(
                 context: context,

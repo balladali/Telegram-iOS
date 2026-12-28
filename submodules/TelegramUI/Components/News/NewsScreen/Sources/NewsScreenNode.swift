@@ -110,7 +110,7 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
     /// For you's refresh was running at its last update: a load-more waits for it (`ForYouFeedContext`).
     private var forYouWasRefreshing = false
 
-    private var selectedSegment = 0
+    private var selectedSegment = LeangramFeatures.showNews ? 0 : 1
     /// The tab a tap selected while its shutter runs: the tabs show it at once, the pages swap under the shutter.
     private var tappedSegment: Int?
     private let tabSwitchGeneration = NewsGeneration()
@@ -374,8 +374,7 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
             } else {
                 // Only while News is on screen; didAppear revalidates when the user comes back to it.
                 if self.isScreenVisible {
-                    self.added.feed.revalidate()
-                    self.forYou.refreshOnOpen()
+                    self.refreshVisibleFeeds()
                     self.feedEvents.uncover()
                 }
             }
@@ -883,19 +882,30 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
             return
         }
         self.didReleaseRequests = true
-        self.forYou.releaseRequests()
-        self.added.releaseRequests()
+        if LeangramFeatures.showNews {
+            self.forYou.releaseRequests()
+        }
+        if LeangramFeatures.showAdded {
+            self.added.releaseRequests()
+        }
         // Events a previous run left in the reporter's outbox go out now, not with the next action.
         self.context.engine.feed.resumeEventReporting()
+    }
+
+    private func refreshVisibleFeeds() {
+        if LeangramFeatures.showAdded {
+            self.added.feed.revalidate()
+        }
+        if LeangramFeatures.showNews {
+            self.forYou.refreshOnOpen()
+        }
     }
 
     func didAppear() {
         self.releaseRequestsIfNeeded()
         self.isScreenVisible = true
         self.refreshController.isScreenVisible = true
-        self.added.feed.revalidate()
-        // For you fetches a new batch, put above the rows under its New posts pill.
-        self.forYou.refreshOnOpen()
+        self.refreshVisibleFeeds()
         self.updateReadMetricsState()
         self.feedEvents.uncover()
     }
@@ -926,6 +936,7 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
     }
 
     func markAllAsRead() {
+        guard LeangramFeatures.showAdded else { return }
         self.releaseRequestsIfNeeded()
         self.added.feed.markAllRead()
     }
@@ -945,6 +956,7 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
     }
 
     private func selectSegment(_ index: Int) {
+        guard index == 0 ? LeangramFeatures.showNews : LeangramFeatures.showAdded else { return }
         let displayed = self.tappedSegment ?? self.selectedSegment
         guard index != displayed else {
             if self.tappedSegment == nil {
@@ -1598,6 +1610,7 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
         guard let (layout, _) = self.validLayout else {
             return
         }
+        guard LeangramFeatures.showNews else { return }
         let environment = self.itemEnvironment(list: self.forYouList)
         let forYouRows = self.forYou.items(environment: environment)
         self.forYouList.setShowsSkeleton(forYouRows.isLoading, theme: environment.presentationData.theme, rowLayout: environment.skeletonRowLayout)
@@ -1629,6 +1642,7 @@ final class NewsScreenNode: ASDisplayNode, ASGestureRecognizerDelegate {
         guard let (layout, _) = self.validLayout else {
             return
         }
+        guard LeangramFeatures.showAdded else { return }
         if self.added.jump == .loading && self.appliedAddedJump == nil {
             self.replaceAddedListForJump()
         }

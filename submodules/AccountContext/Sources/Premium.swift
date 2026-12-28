@@ -187,7 +187,10 @@ public struct PremiumConfiguration {
         )
     }
     
-    public let isPremiumDisabled: Bool
+    public let isPremiumPurchaseBlocked: Bool
+    public var isPremiumDisabled: Bool {
+        return self.isPremiumPurchaseBlocked || !LeangramFeatures.showPremiumOffers
+    }
     public let areStarsDisabled: Bool
     public let subscriptionManagementUrl: String
     public let showPremiumGiftInAttachMenu: Bool
@@ -244,13 +247,13 @@ public struct PremiumConfiguration {
         minGroupEmojiPackLevel: Int32,
         minGroupAudioTranscriptionLevel: Int32
     ) {
-        self.isPremiumDisabled = isPremiumDisabled
+        self.isPremiumPurchaseBlocked = isPremiumDisabled
         self.areStarsDisabled = areStarsDisabled
         self.subscriptionManagementUrl = subscriptionManagementUrl
         self.showPremiumGiftInAttachMenu = showPremiumGiftInAttachMenu
         self.showPremiumGiftInTextField = showPremiumGiftInTextField
         self.giveawayGiftsPurchaseAvailable = giveawayGiftsPurchaseAvailable
-        self.starsGiftsPurchaseAvailable = starsGiftsPurchaseAvailable
+        self.starsGiftsPurchaseAvailable = starsGiftsPurchaseAvailable && LeangramFeatures.showGifts && LeangramFeatures.showStars
         self.starGiftsPurchaseBlocked = starGiftsPurchaseBlocked
         self.boostsPerGiftCount = boostsPerGiftCount
         self.audioTransciptionTrialMaxDuration = audioTransciptionTrialMaxDuration
@@ -280,7 +283,7 @@ public struct PremiumConfiguration {
                 return (value as? Double).flatMap(Int32.init)
             }
             return PremiumConfiguration(
-                isPremiumDisabled: data["premium_purchase_blocked"] as? Bool ?? defaultValue.isPremiumDisabled,
+                isPremiumDisabled: data["premium_purchase_blocked"] as? Bool ?? defaultValue.isPremiumPurchaseBlocked,
                 areStarsDisabled: data["stars_purchase_blocked"] as? Bool ?? defaultValue.areStarsDisabled,
                 subscriptionManagementUrl: data["premium_manage_subscription_url"] as? String ?? "",
                 showPremiumGiftInAttachMenu: data["premium_gift_attach_menu_icon"] as? Bool ?? defaultValue.showPremiumGiftInAttachMenu,

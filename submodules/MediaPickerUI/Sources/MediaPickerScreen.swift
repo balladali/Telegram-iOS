@@ -2722,7 +2722,7 @@ public final class MediaPickerScreenImpl: ViewController, MediaPickerScreen, Att
         self.enableMultiselection = enableMultiselection
         self.selectionLimit = selectionLimit
         self.canBoostToUnrestrict = canBoostToUnrestrict
-        self.paidMediaAllowed = paidMediaAllowed
+        self.paidMediaAllowed = paidMediaAllowed && LeangramFeatures.showStars
         self.subject = subject
         self.forCollage = forCollage
         self.saveEditedPhotos = saveEditedPhotos

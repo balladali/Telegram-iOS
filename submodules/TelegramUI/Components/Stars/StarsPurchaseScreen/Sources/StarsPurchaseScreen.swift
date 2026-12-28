@@ -607,6 +607,10 @@ private final class StarsPurchaseScreenComponent: CombinedComponent {
             
             super.init()
             
+            guard self.showsProducts else {
+                self.products = []
+                return
+            }
             let availableProducts: Signal<[InAppPurchaseManager.Product], NoError>
             if let inAppPurchaseManager = context.inAppPurchaseManager {
                 availableProducts = inAppPurchaseManager.availableProducts
@@ -682,7 +686,15 @@ private final class StarsPurchaseScreenComponent: CombinedComponent {
             self.paymentDisposable.dispose()
         }
         
+        private var showsProducts: Bool {
+            if case .gift = self.purpose {
+                return LeangramFeatures.showGifts && LeangramFeatures.showStars
+            }
+            return LeangramFeatures.showStars
+        }
+
         func buy(product: StarsProduct) {
+            guard self.showsProducts else { return }
             guard let inAppPurchaseManager = self.context.inAppPurchaseManager, self.progressProduct == nil else {
                 return
             }

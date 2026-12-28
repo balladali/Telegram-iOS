@@ -65,9 +65,10 @@ public func updateMessageReactionsInteractively(account: Account, messageIds: [M
         let isPremium = (transaction.getPeer(account.peerId) as? TelegramUser)?.isPremium ?? false
         let appConfiguration = transaction.getPreferencesEntry(key: PreferencesKeys.appConfiguration)?.get(AppConfiguration.self) ?? .defaultValue
         let maxCount: Int
-        if isPremium {
+        // Leangram also honors the server's non-Premium limit, with a fallback of one.
+        if isPremium || LeangramFeatures.isLeangram {
             let limitsConfiguration = UserLimitsConfiguration(appConfiguration: appConfiguration, isPremium: isPremium)
-            maxCount = Int(limitsConfiguration.maxReactionsPerMessage)
+            maxCount = max(1, Int(limitsConfiguration.maxReactionsPerMessage))
         } else {
             maxCount = 1
         }

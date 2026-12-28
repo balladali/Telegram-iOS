@@ -196,7 +196,7 @@ extension ProfileSnapshot {
                 hasPhone: user.phone != nil,
                 hasEncryptionKey: data.encryptionKeyFingerprint != nil,
                 sendsPaidMessages: cachedUserData?.sendPaidMessageStars != nil,
-                giftsDisallowed: cachedUserData?.disallowedGifts == TelegramDisallowedGifts.All,
+                giftsDisallowed: !LeangramFeatures.showGifts || cachedUserData?.disallowedGifts == TelegramDisallowedGifts.All,
                 walletAvailable: WalletConfiguration.with(appConfiguration: context.currentAppConfiguration.with { $0 }).isAvailable && context.walletContext != nil,
                 canTranslateChat: canTranslateChats(context: context) && (cachedUserData?.flags.contains(.translationHidden) ?? false),
                 autoDeleteSeconds: autoDeleteSeconds,
@@ -205,7 +205,7 @@ extension ProfileSnapshot {
             ),
             rowContext: ProfileRowContext(
                 accountIsFromUS: accountIsFromUS,
-                birthdayGiftAllowed: cachedUserData?.disallowedGifts != TelegramDisallowedGifts.All,
+                birthdayGiftAllowed: LeangramFeatures.showGifts && cachedUserData?.disallowedGifts != TelegramDisallowedGifts.All,
                 canTranslateBio: cachedUserData?.about.flatMap { $0.isEmpty ? nil : canTranslateText($0) } ?? false
             )
         )

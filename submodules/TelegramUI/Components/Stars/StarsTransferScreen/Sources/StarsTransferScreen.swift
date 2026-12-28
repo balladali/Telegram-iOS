@@ -167,7 +167,7 @@ private final class SheetContent: CombinedComponent {
         }
         
         func buy(requestTopUp: @escaping (@escaping () -> Void) -> Void, completion: @escaping (Bool) -> Void) {
-            guard let form, let balance else {
+            guard LeangramFeatures.showStars, let form, let balance else {
                 return
             }
             
@@ -592,12 +592,12 @@ private final class SheetContent: CombinedComponent {
                         id: AnyHashable(0),
                         component: AnyComponent(MultilineTextComponent(text: .plain(buttonAttributedString)))
                     ),
-                    isEnabled: true,
+                    isEnabled: LeangramFeatures.showStars,
                     displaysProgress: state.inProgress,
                     action: { [weak state, weak controller] in
                         state?.buy(requestTopUp: { [weak controller, starsContext] completion in
                             let premiumConfiguration = PremiumConfiguration.with(appConfiguration: accountContext.currentAppConfiguration.with { $0 })
-                            if !premiumConfiguration.isPremiumDisabled {
+                            if !premiumConfiguration.isPremiumPurchaseBlocked {
                                 let purpose: StarsPurchasePurpose
                                 if isMedia {
                                     purpose = .unlockMedia(requiredStars: invoice.totalAmount)

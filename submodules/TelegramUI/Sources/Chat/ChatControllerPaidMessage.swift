@@ -23,6 +23,11 @@ extension ChatControllerImpl {
             return
         }
         if let sendPaidMessageStars = self.presentationInterfaceState.sendPaidMessageStars, self.presentationInterfaceState.interfaceState.editMessage == nil {
+            // The completion parameter controls the undo delay. Neither value cancels a send.
+            guard LeangramFeatures.showStars else {
+                self.present(leangramHiddenFeatureAlert(context: self.context, presentationData: self.presentationData), in: .window(.root))
+                return
+            }
             let totalAmount = sendPaidMessageStars.value * Int64(count)
             
             let _ = (ApplicationSpecificNotice.dismissedPaidMessageWarningNamespace(accountManager: self.context.sharedContext.accountManager, peerId: peer.id)
@@ -100,6 +105,7 @@ extension ChatControllerImpl {
     /// The server refused a paid message with `BALANCE_TOO_LOW`: the cached balance was wrong, so
     /// reload it and offer a top-up instead of leaving only the failed message.
     func presentStarsTopUpForFailedPaidMessage() {
+        guard LeangramFeatures.showStars else { return }
         guard let starsContext = self.context.starsContext, let peer = self.presentationInterfaceState.renderedPeer?.peer, let sendPaidMessageStars = self.presentationInterfaceState.sendPaidMessageStars else {
             return
         }

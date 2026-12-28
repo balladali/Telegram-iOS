@@ -366,6 +366,10 @@ extension ChatControllerImpl {
                     controller?.view.endEditing(true)
                     
                     if case .stars = chosenUpdatedReaction.reaction {
+                        guard LeangramFeatures.showStars else {
+                            controller?.dismiss(completion: nil)
+                            return
+                        }
                         if !canSendReactionsToChat(self.presentationInterfaceState) {
                             if let controller {
                                 controller.dismiss(completion: { [weak self] in

@@ -216,7 +216,7 @@ public enum ChatListItemContent {
             self.forumTopicData = forumTopicData
             self.topForumTopicItems = topForumTopicItems
             self.autoremoveTimeout = autoremoveTimeout
-            self.storyState = storyState
+            self.storyState = LeangramFeatures.showStories ? storyState : nil
             self.requiresPremiumForMessaging = requiresPremiumForMessaging
             self.displayAsTopicList = displayAsTopicList
             self.tags = tags
@@ -250,7 +250,7 @@ public enum ChatListItemContent {
             self.unreadCount = unreadCount
             self.hiddenByDefault = hiddenByDefault
             self.appearsPinned = appearsPinned
-            self.storyState = storyState
+            self.storyState = LeangramFeatures.showStories ? storyState : nil
         }
     }
 
@@ -6508,11 +6508,13 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
             case let .peer(peerData):
                 if let peer = peerData.peer.peer, let linkedCommunityId = peer.containerPeerId {
                     item.interaction.openCommunity(linkedCommunityId)
-                } else {
+                } else if LeangramFeatures.showStories {
                     item.interaction.openStories(.peer(peerData.peer.peerId), self)
                 }
             case .groupReference:
-                item.interaction.openStories(.archive, self)
+                if LeangramFeatures.showStories {
+                    item.interaction.openStories(.archive, self)
+                }
             }
         }
     }

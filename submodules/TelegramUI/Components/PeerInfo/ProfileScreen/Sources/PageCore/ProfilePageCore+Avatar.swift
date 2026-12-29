@@ -209,7 +209,7 @@ extension ProfilePageCore {
     /// subscribes for): its first state sets the ring for the first layout, and each later state sets the ring and
     /// relays out the page.
     func subscribeToStoriesIfNeeded(storyListContext listContext: PeerExpiringStoryListContext?, storyState: PeerExpiringStoryListContext.State?, isSelf: Bool) {
-        guard self.storyListContext == nil, let storyListContext = listContext else {
+        guard LeangramFeatures.showStories, self.storyListContext == nil, let storyListContext = listContext else {
             return
         }
         self.storyListContext = storyListContext

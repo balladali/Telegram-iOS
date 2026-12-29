@@ -1,7 +1,7 @@
 name: M1 retry for 24 hours
 on:
   push:
-    branches: [ci/m1-upstream, ci/m2-client]
+    branches: [ci/m1-upstream, ci/m2-client, ci/m3-story-fix]
     paths: [.github/workflows/m1-upstream.yml, .github/workflows/m1-retry.yml]
 
 permissions:

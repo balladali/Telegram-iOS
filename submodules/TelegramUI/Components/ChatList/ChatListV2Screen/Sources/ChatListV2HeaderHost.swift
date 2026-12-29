@@ -120,11 +120,15 @@ final class ChatListV2HeaderHost {
         // `ChatListControllerNode.updateNavigationBar`: a forum's and a sub-chat list's header has no stories (they would
         // take its title); the chat lists always pass a value, since the strip draws their title.
         let storySubscriptions: EngineStorySubscriptions?
-        switch self.model?.location {
-        case .forum, .savedMessagesChats:
+        if !LeangramFeatures.showStories {
             storySubscriptions = nil
-        default:
-            storySubscriptions = self.storySubscriptions ?? EngineStorySubscriptions(accountItem: nil, items: [], hasMoreToken: nil)
+        } else {
+            switch self.model?.location {
+            case .forum, .savedMessagesChats:
+                storySubscriptions = nil
+            default:
+                storySubscriptions = self.storySubscriptions ?? EngineStorySubscriptions(accountItem: nil, items: [], hasMoreToken: nil)
+            }
         }
         let headerComponent = AnyComponent(ChatListNavigationBar(
                 context: self.context,

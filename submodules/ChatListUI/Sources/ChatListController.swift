@@ -2877,6 +2877,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
     
     private weak var storyCameraTooltip: TooltipScreen?
     fileprivate func openStoryCamera(fromList: Bool, gesturePullOffset: CGFloat? = nil, sourceView: UIView? = nil) {
+        guard LeangramFeatures.showStories else { return }
         guard !self.context.isFrozen else {
             let controller = self.context.sharedContext.makeAccountFreezeInfoScreen(context: self.context)
             self.push(controller)
@@ -6616,6 +6617,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
         return self.storyCameraTransitionInCoordinator != nil
     }
     func storyCameraPanGestureChanged(transitionFraction: CGFloat) {
+        guard LeangramFeatures.showStories else { return }
         guard let rootController = self.context.sharedContext.mainWindow?.viewController as? TelegramRootControllerInterface else {
             return
         }
@@ -6662,7 +6664,7 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
     }
     
     var isStoryPostingAvailable: Bool {
-        guard !self.context.isFrozen else {
+        guard LeangramFeatures.showStories, !self.context.isFrozen else {
             return false
         }
         switch self.storyPostingAvailability {
@@ -7714,7 +7716,7 @@ private final class ChatListLocationContext {
                     }
                 }
                 
-                if storyPostingAvailable {
+                if LeangramFeatures.showStories && storyPostingAvailable {
                     self.storyButton = NavigationBarComponent.Button(id: "story",
                         content: .icon(imageName: "Chat List/AddStoryIcon"),
                         action: { [weak self] sourceView in

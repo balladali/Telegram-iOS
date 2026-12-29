@@ -199,7 +199,7 @@ final class SettingsScreenComponent: Component {
                 core.avatarActions = self.avatarActions
             }
             self.avatarActions?.controller = self.controller
-            if self.storyListContext == nil {
+            if LeangramFeatures.showStories && self.storyListContext == nil {
                 let storyListContext = PeerExpiringStoryListContext(account: component.context.account, peerId: component.context.account.peerId)
                 self.storyListContext = storyListContext
                 core.subscribeToStoriesIfNeeded(storyListContext: storyListContext, storyState: nil, isSelf: true)

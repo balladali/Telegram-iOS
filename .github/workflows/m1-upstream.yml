@@ -2,7 +2,7 @@ name: M1 upstream iOS
 
 on:
   push:
-    branches: [ci/m1-upstream, ci/m2-client]
+    branches: [ci/m1-upstream, ci/m2-client, ci/m3-story-fix]
     paths: [.github/workflows/m1-upstream.yml]
   workflow_dispatch:
 
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.repository == 'balladali/Telegram-iOS' && (github.ref == 'refs/heads/ci/m1-upstream' || github.ref == 'refs/heads/ci/m2-client')
+    if: github.repository == 'balladali/Telegram-iOS' && (github.ref == 'refs/heads/ci/m1-upstream' || github.ref == 'refs/heads/ci/m2-client' || github.ref == 'refs/heads/ci/m3-story-fix')
     runs-on: xcode-27
     timeout-minutes: 350
     defaults:
@@ -42,7 +42,7 @@ jobs:
           python3 build-system/Make/Make.py build --help
 
       - name: Prepare Leangram identity and check recipient
-        if: github.ref == 'refs/heads/ci/m2-client'
+        if: github.ref == 'refs/heads/ci/m2-client' || github.ref == 'refs/heads/ci/m3-story-fix'
         env:
           TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
           TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
@@ -58,7 +58,28 @@ jobs:
             submodules/TelegramUI/Sources/AppDelegate.swift \
             submodules/TelegramUI/Sources/OpenResolvedUrl.swift \
             submodules/PasscodeCore/Sources/Passcode.swift \
-            submodules/SettingsUI/Sources/Themes/ThemeSettingsController.swift
+            submodules/SettingsUI/Sources/Themes/ThemeSettingsController.swift \
+            submodules/AvatarNode/Sources/AvatarNode.swift \
+            submodules/ChatListUI/Sources/ChatListController.swift \
+            submodules/ChatListUI/Sources/ChatListControllerNode.swift \
+            submodules/ChatListUI/Sources/Node/ChatListItem.swift \
+            submodules/ItemListPeerItem/Sources/ItemListPeerItem.swift \
+            submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2HeaderHost.swift \
+            submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2HeaderModel.swift \
+            submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2ScreenStories.swift \
+            submodules/TelegramUI/Components/PeerInfo/PeerInfoData/Sources/PeerInfoData.swift \
+            submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/ListItems/PeerInfoScreenPersonalChannelItem.swift \
+            submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift \
+            submodules/TelegramUI/Sources/ChatController.swift \
+            submodules/TelegramUI/Sources/ChatControllerContentData.swift \
+            submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/PageCore/ProfilePageCore+Avatar.swift \
+            submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/ProfileMemberRowContent.swift \
+            submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/ProfilePersonalChannelCardView.swift \
+            submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/ProfileScreenComponent.swift \
+            submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/ProfileScreenInitialData.swift \
+            submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsScreenComponent.swift \
+            submodules/TelegramUI/Components/PeerInfo/PeerInfoPaneNode/Sources/PeerInfoNavigationButtons.swift \
+            submodules/TelegramUI/Components/PeerInfo/PeerInfoPaneNode/Tests/PeerInfoNavigationButtonsTests.swift
           xcrun swiftc -typecheck \
             submodules/TelegramCore/Sources/LeangramFeatures.swift \
             submodules/Display/Source/LeangramInterfaceStyle.swift
@@ -113,7 +134,7 @@ jobs:
           monitor=$!
           trap 'kill "$monitor" 2>/dev/null || true' EXIT
           config=build-system/appstore-configuration.json
-          if [[ "$GITHUB_REF" == refs/heads/ci/m2-client ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/ci/m2-client || "$GITHUB_REF" == refs/heads/ci/m3-story-fix ]]; then
             config="$RUNNER_TEMP/leangram.json"
             test -s "$config"
           fi
@@ -143,7 +164,7 @@ jobs:
           shasum -a 256 "$ipa" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Verify Leangram and encrypt for the owner
-        if: github.ref == 'refs/heads/ci/m2-client'
+        if: github.ref == 'refs/heads/ci/m2-client' || github.ref == 'refs/heads/ci/m3-story-fix'
         run: |
           ipa=bazel-bin/Telegram/Telegram.ipa
           python3 build-system/Make/Leangram.py verify "$ipa"
@@ -151,7 +172,7 @@ jobs:
             -in "$ipa" -outform DER -out "$RUNNER_TEMP/Leangram.ipa.cms" "$RUNNER_TEMP/recipient.pem"
 
       - name: Save encrypted Leangram IPA for one day
-        if: github.ref == 'refs/heads/ci/m2-client'
+        if: github.ref == 'refs/heads/ci/m2-client' || github.ref == 'refs/heads/ci/m3-story-fix'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: leangram-encrypted

@@ -118,7 +118,7 @@ final class ProfilePersonalChannelCardView: UIView, UIGestureRecognizerDelegate 
             return false
         }
         let avatarFrame = itemNode.avatarNode.view.convert(itemNode.avatarNode.view.bounds, to: self.cardView)
-        return avatarFrame.contains(point) && (content.data.peer.peer?.containerPeerId != nil || content.data.storyStats != nil)
+        return avatarFrame.contains(point) && (content.data.peer.peer?.containerPeerId != nil || (LeangramFeatures.showStories && content.data.storyStats != nil))
     }
 
     /// Lays the title and the row out for `width` and returns the height (title, then the card). The title's colours and
@@ -155,7 +155,7 @@ final class ProfilePersonalChannelCardView: UIView, UIGestureRecognizerDelegate 
         self.accessibilityLabel = content.data.peer.peer?.compactDisplayTitle ?? content.title
         self.accessibilityValue = [content.subscribers, message.isEmpty ? nil : message].compactMap { $0 }.joined(separator: ", ")
         let communityId = content.data.peer.peer?.containerPeerId
-        switch profileChannelAvatarAction(hasCommunity: communityId != nil, hasStories: content.data.storyStats != nil) {
+        switch profileChannelAvatarAction(hasCommunity: communityId != nil, hasStories: (LeangramFeatures.showStories && content.data.storyStats != nil)) {
         case .community:
             self.accessibilityCustomActions = [UIAccessibilityCustomAction(name: content.presentationData.strings.Community_View_Title, actionHandler: { [weak self] _ in
                 if let communityId {
@@ -218,7 +218,7 @@ final class ProfilePersonalChannelCardView: UIView, UIGestureRecognizerDelegate 
             return nil
         }
         let communityId = content.data.peer.peer?.containerPeerId
-        switch profileChannelAvatarAction(hasCommunity: communityId != nil, hasStories: content.data.storyStats != nil) {
+        switch profileChannelAvatarAction(hasCommunity: communityId != nil, hasStories: (LeangramFeatures.showStories && content.data.storyStats != nil)) {
         case .community:
             return { [weak self] in
                 if let communityId {

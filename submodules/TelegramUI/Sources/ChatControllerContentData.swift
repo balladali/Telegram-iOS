@@ -647,7 +647,7 @@ extension ChatControllerImpl {
                                 accessibilityLabel: strings.Conversation_ContextMenuOpenProfile
                             )
                             
-                            strongSelf.state.storyStats = peerView.storyStats
+                            strongSelf.state.storyStats = LeangramFeatures.showStories ? peerView.storyStats : nil
                         }
                     }
                     

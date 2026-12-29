@@ -583,8 +583,8 @@ public final class ItemListPeerItem: ListViewItem, ItemListItem, ItemListRevealO
         self.displayDecorations = displayDecorations
         self.displayBackground = displayBackground
         self.disableInteractiveTransitionIfNecessary = disableInteractiveTransitionIfNecessary
-        self.storyStats = storyStats
-        self.openStories = openStories
+        self.storyStats = LeangramFeatures.showStories ? storyStats : nil
+        self.openStories = LeangramFeatures.showStories ? openStories : nil
     }
         
     public init(
@@ -673,8 +673,8 @@ public final class ItemListPeerItem: ListViewItem, ItemListItem, ItemListRevealO
         self.displayDecorations = displayDecorations
         self.displayBackground = displayBackground
         self.disableInteractiveTransitionIfNecessary = disableInteractiveTransitionIfNecessary
-        self.storyStats = storyStats
-        self.openStories = openStories
+        self.storyStats = LeangramFeatures.showStories ? storyStats : nil
+        self.openStories = LeangramFeatures.showStories ? openStories : nil
     }
     
     public func nodeConfiguredForParams(async: @escaping (@escaping () -> Void) -> Void, params: ListViewItemLayoutParams, synchronousLoads: Bool, neighbors: ListViewItemNeighbors, completion: @escaping (ListViewItemNode, @escaping () -> (Signal<Void, NoError>?, (ListViewItemApply) -> Void)) -> Void) {

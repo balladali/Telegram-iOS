@@ -444,7 +444,7 @@ private final class PeerInfoScreenPersonalChannelItemNode: PeerInfoScreenItemNod
             return false
         }
         let avatarFrame = itemNode.avatarNode.view.convert(itemNode.avatarNode.view.bounds, to: self.view)
-        return avatarFrame.contains(point) && (self.communityId() != nil || item.data.storyStats != nil)
+        return avatarFrame.contains(point) && (self.communityId() != nil || (LeangramFeatures.showStories && item.data.storyStats != nil))
     }
     
     override func update(context: AccountContext, width: CGFloat, safeInsets: UIEdgeInsets, presentationData: PresentationData, item: PeerInfoScreenItem, topItem: PeerInfoScreenItem?, bottomItem: PeerInfoScreenItem?, hasCorners: Bool, transition: ContainedViewLayoutTransition) -> CGFloat {
@@ -776,7 +776,7 @@ private final class PeerInfoScreenPersonalChannelItemNode: PeerInfoScreenItemNod
         if let point, let itemNode = self.itemNode as? ChatListItemNode {
             if !itemNode.avatarNode.view.convert(itemNode.avatarNode.view.bounds, to: self.view).contains(point) {
                 isHighlighted = true
-            } else if let item = self.item, item.data.storyStats == nil && self.communityId() == nil {
+            } else if let item = self.item, (!LeangramFeatures.showStories || item.data.storyStats == nil) && self.communityId() == nil {
                 isHighlighted = true
             }
         }

@@ -742,7 +742,7 @@ final class ChatListV2HeaderModel {
                     }
                 }
                 
-                if storyPostingAvailable {
+                if LeangramFeatures.showStories && storyPostingAvailable {
                     self.storyButton = NavigationBarComponent.Button(id: "story",
                         content: .icon(imageName: "Chat List/AddStoryIcon"),
                         action: { [weak self] sourceView in

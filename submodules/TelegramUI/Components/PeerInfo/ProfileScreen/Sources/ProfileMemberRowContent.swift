@@ -104,7 +104,7 @@ final class ProfileMemberRowContent: ProfileInfoRowCustomContent {
     /// The avatar's story button (the item adds it while the member has stories) takes a tap on it: the item's own
     /// recognizers are off, so the button is fired here and opens the stories from the avatar.
     override func control(at point: CGPoint) -> (() -> Void)? {
-        guard self.state?.member.storyStats != nil, let itemView = self.itemNode?.view else {
+        guard LeangramFeatures.showStories, self.state?.member.storyStats != nil, let itemView = self.itemNode?.view else {
             return nil
         }
         func find(_ view: UIView) -> UIControl? {

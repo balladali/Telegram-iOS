@@ -30,7 +30,7 @@ extension ChatListV2Screen {
     /// preloaded, the archive row's ring from the hidden ones (root), upload progress and pending stories. The root
     /// is ready with the first subscriptions.
     func setupStories() {
-        guard case .chatList = self.location, !self.previewing else {
+        guard LeangramFeatures.showStories, case .chatList = self.location, !self.previewing else {
             self.storiesReady.set(true)
             return
         }
@@ -520,6 +520,7 @@ extension ChatListV2Screen {
 
 
     func openStoryCamera(fromList: Bool, gesturePullOffset: CGFloat? = nil, sourceView: UIView? = nil) {
+        guard LeangramFeatures.showStories else { return }
         guard !self.context.isFrozen else {
             let controller = self.context.sharedContext.makeAccountFreezeInfoScreen(context: self.context)
             self.push(controller)
@@ -739,6 +740,7 @@ extension ChatListV2Screen {
     }
 
     func storyCameraPanGestureChanged(transitionFraction: CGFloat) {
+        guard LeangramFeatures.showStories else { return }
         guard let rootController = self.context.sharedContext.mainWindow?.viewController as? TelegramRootControllerInterface else {
             return
         }
@@ -760,7 +762,7 @@ extension ChatListV2Screen {
     }
 
     var isStoryPostingAvailable: Bool {
-        guard !self.context.isFrozen else {
+        guard LeangramFeatures.showStories, !self.context.isFrozen else {
             return false
         }
         switch self.storyPostingAvailability {

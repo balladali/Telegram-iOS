@@ -3903,6 +3903,7 @@ final class ProfileScreenComponent: Component {
         /// Post Story in the bar (today's `channelCanPostStories`, slice 5b): the account may post the group's stories, and
         /// Premium is not required or it has it.
         var canPostStories: Bool {
+            guard LeangramFeatures.showStories else { return false }
             // My Profile's (slice 7b, today's NB:95-100): the handler checks the availability and shows the limits.
             if self.snapshot?.isMyProfile == true {
                 return true

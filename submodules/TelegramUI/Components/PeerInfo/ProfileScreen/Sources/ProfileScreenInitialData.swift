@@ -248,7 +248,7 @@ final class ProfileScreenInitialData {
 
             // The peers today's screen shows stories for (`subscribeToStoriesIfNeeded`).
             let storyListContext: PeerExpiringStoryListContext?
-            if peerId.namespace == Namespaces.Peer.CloudUser || peerId.namespace == Namespaces.Peer.CloudChannel {
+            if LeangramFeatures.showStories && (peerId.namespace == Namespaces.Peer.CloudUser || peerId.namespace == Namespaces.Peer.CloudChannel) {
                 storyListContext = PeerExpiringStoryListContext(account: context.account, peerId: peerId)
             } else {
                 storyListContext = nil

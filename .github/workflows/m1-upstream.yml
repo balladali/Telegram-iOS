@@ -54,7 +54,12 @@ jobs:
           "$ssl" x509 -in "$RUNNER_TEMP/recipient.pem" -checkend 21600 -noout
           echo test | "$ssl" cms -encrypt -binary -aes-256-gcm -outform DER -out /dev/null "$RUNNER_TEMP/recipient.pem"
           python3 build-system/Make/Leangram.py prepare
-          xcrun swiftc -frontend -parse submodules/TelegramUI/Sources/AppDelegate.swift submodules/PasscodeCore/Sources/Passcode.swift
+          xcrun swiftc -frontend -parse \
+            submodules/TelegramUI/Sources/AppDelegate.swift \
+            submodules/PasscodeCore/Sources/Passcode.swift \
+            submodules/TelegramCore/Sources/LeangramFeatures.swift \
+            submodules/Display/Source/LeangramInterfaceStyle.swift \
+            submodules/SettingsUI/Sources/Themes/ThemeSettingsController.swift
 
       - name: Fetch pinned submodules
         run: |

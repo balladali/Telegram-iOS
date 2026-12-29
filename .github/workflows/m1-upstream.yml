@@ -56,10 +56,12 @@ jobs:
           python3 build-system/Make/Leangram.py prepare
           xcrun swiftc -frontend -parse \
             submodules/TelegramUI/Sources/AppDelegate.swift \
+            submodules/TelegramUI/Sources/OpenResolvedUrl.swift \
             submodules/PasscodeCore/Sources/Passcode.swift \
-            submodules/TelegramCore/Sources/LeangramFeatures.swift \
-            submodules/Display/Source/LeangramInterfaceStyle.swift \
             submodules/SettingsUI/Sources/Themes/ThemeSettingsController.swift
+          xcrun swiftc -typecheck \
+            submodules/TelegramCore/Sources/LeangramFeatures.swift \
+            submodules/Display/Source/LeangramInterfaceStyle.swift
 
       - name: Fetch pinned submodules
         run: |

@@ -104,7 +104,7 @@ func openResolvedUrlImpl(
         hiddenInLeangram = !LeangramFeatures.showPremiumOffers
     case .premiumMultiGift:
         hiddenInLeangram = !LeangramFeatures.showGifts || !LeangramFeatures.showPremiumOffers
-    case .gift, .auction, .giftCollection, .sendGift:
+    case .collectible(.gift(_)), .auction, .giftCollection, .sendGift:
         hiddenInLeangram = !LeangramFeatures.showGifts
     case .starsTopup, .stars:
         hiddenInLeangram = !LeangramFeatures.showStars

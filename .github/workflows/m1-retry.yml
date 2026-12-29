@@ -22,7 +22,7 @@ jobs:
         name: Retry only after hosted runner acquisition failure
         env:
           GH_TOKEN: ${{ github.token }}
-          # A controller-only push can watch a manually rerun build of its parent.
+          # A controller-only push can resume the build of its parent.
           REPLAY_SHA: ${{ startsWith(github.event.head_commit.message, '[m1-retry]') && github.event.before || '' }}
         shell: python
         run: |
@@ -68,6 +68,10 @@ jobs:
                       if len(matching) != 1:
                           raise RuntimeError("Expected one M1 build on this push")
                       target = "actions/runs/" + str(matching[0]["id"])
+                      if os.environ.get("REPLAY_SHA"):
+                          deadline = min(deadline, epoch(matching[0]["created_at"]) + 86400)
+                          end = min(end, deadline)
+                          print("Original UTC deadline", dt.datetime.fromtimestamp(deadline, dt.timezone.utc), flush=True)
                       print("Watching", target, flush=True)
                   run = api(target)
                   if (run["head_sha"] != sha
@@ -94,8 +98,8 @@ jobs:
                           if not any("The job was not acquired by Runner of type hosted" in a["message"] for a in notes):
                               print("No confirmed capacity failure. Stopping.")
                               break
-                          due = max(start, epoch(run["run_started_at"]) + 1800)
-                          if due <= time.time() < deadline:
+                          # GitHub has already waited for capacity. Retry on confirmation.
+                          if time.time() < deadline:
                               latest = api(target)
                               if latest["run_attempt"] == attempt and latest["status"] == "completed" and time.time() < deadline:
                                   api(target + "/rerun", "POST")
@@ -108,7 +112,7 @@ jobs:
                   print("Transient API error", error.code, flush=True)
               except (urllib.error.URLError, TimeoutError) as error:
                   print("Temporary network failure", error, flush=True)
-              time.sleep(max(0, min(60, end - time.time())))
+              time.sleep(max(0, min(15, end - time.time())))
           else:
               if time.time() < deadline:
                   with open(os.environ["GITHUB_OUTPUT"], "a") as out:
